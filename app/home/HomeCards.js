@@ -14,9 +14,9 @@
 // Behaviour
 //  * Agencies / Launchpads: a circular spotlight of three cards (left, centre,
 //    right) over the existing item order. It advances ONE card at a time on a
-//    timer (paused while the centre card is expanded, while the pointer/focus is
-//    on the stage, when the tab is hidden and under reduced motion). Prev / next
-//    / dots move manually.
+//    timer (paused while the centre card is expanded, when the tab is hidden and
+//    under reduced motion; every interaction restarts a fresh countdown).
+//    Prev / next / dots (below the stage) move manually.
 //  * The centre card runs an automatic identity animation (logo + name glide
 //    from the middle to the top-left; for agencies the existing video fades in
 //    and plays). Only the centre card ever has a <video>. This does not expand it.
@@ -37,6 +37,7 @@ const SETTLE_MS = 900; // a card must sit in the centre this long before its ide
 
 export const HOME_CARDS_CSS = `
   .hc-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-bottom: 2rem; }
+  .hc-stage + .hc-cnav { margin-bottom: 0.5rem; }
   .hc-nav { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; }
   .hc-status { font-size: 0.65rem; letter-spacing: 2px; color: #a1a1aa; text-transform: uppercase; min-width: 7.5rem; text-align: right; }
   .hc-arrow {
@@ -51,10 +52,32 @@ export const HOME_CARDS_CSS = `
   .hc-dot { width: 14px; height: 3px; border: 0; padding: 0; background: rgba(255,255,255,0.25); cursor: pointer; transition: background 0.3s ease, width 0.3s ease; }
   .hc-dot[aria-current="true"] { background: #fff; width: 26px; }
 
-  .hc-stage { position: relative; height: 650px; overflow: hidden; background: transparent; }
+  .hc-cnav { display: flex; align-items: center; justify-content: center; gap: 1.5rem; margin-top: 1.25rem; }
+  .hc-carrow {
+    position: relative; width: 64px; height: 48px; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.22); border-radius: 999px; color: #fff; cursor: pointer;
+    transition: background 0.3s ease, border-color 0.3s ease, transform 0.15s ease;
+  }
+  .hc-carrow svg { width: 30px; height: 12px; overflow: visible; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+  .hc-carrow:hover { background: rgba(255,255,255,0.12); border-color: #fff; }
+  .hc-carrow.is-prev:hover svg { transform: translateX(-5px); }
+  .hc-carrow.is-next:hover svg { transform: translateX(5px); }
+  .hc-carrow:active { transform: scale(0.94); background: rgba(255,255,255,0.2); }
+  .hc-carrow:focus-visible, .hc-cdot:focus-visible, .hc-card:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .hc-cprogress { display: flex; align-items: center; gap: 1rem; }
+  .hc-ccount { min-width: 8.5rem; text-align: center; font-size: 0.68rem; letter-spacing: 3px; color: #a1a1aa; text-transform: uppercase; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .hc-ccount b { color: #fff; font-weight: 900; }
+  .hc-cdots { display: flex; gap: 0.4rem; align-items: center; }
+  .hc-cdot { position: relative; width: 22px; height: 18px; border: 0; padding: 0; background: transparent; cursor: pointer; }
+  .hc-cdot::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: rgba(255,255,255,0.25); transition: background 0.3s ease, height 0.3s ease; }
+  .hc-cdot:hover::after { background: rgba(255,255,255,0.6); }
+  .hc-cdot[aria-current="true"]::after { background: #fff; height: 3px; margin-top: -1.5px; }
+  .hc-cnav-paused { color: #fff; }
+  .hc-stage { --hc-radius: 22px; position: relative; height: 650px; overflow: hidden; background: transparent; }
   .hc-card {
     position: absolute; top: 50%; left: 50%; width: 30%; height: 520px; min-width: 0; overflow: hidden; cursor: pointer;
-    background: #0a0a0a; border: 1px solid rgba(255,255,255,0.14); border-radius: 2px; box-sizing: border-box; text-align: left; color: #fff;
+    background: #0a0a0a; border: 1px solid rgba(255,255,255,0.14); border-radius: var(--hc-radius); box-sizing: border-box; text-align: left; color: #fff;
+    isolation: isolate; container-type: size; /* identity lockup is positioned with cqw/cqh, like mobile */
     transform: translate(-50%, -50%); z-index: 2; opacity: 1;
     transition: left 0.95s cubic-bezier(0.16, 1, 0.3, 1), width 0.85s cubic-bezier(0.16, 1, 0.3, 1), height 0.85s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease, border-color 0.5s ease, box-shadow 0.6s ease;
   }
@@ -71,19 +94,32 @@ export const HOME_CARDS_CSS = `
   .hc-card-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(0.66); opacity: 0; transition: opacity 1s ease; pointer-events: none; z-index: 1; }
   .hc-card-video.is-ready { opacity: 1; }
   .hc-card-shade { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.12) 38%, rgba(0,0,0,0.85) 100%); }
+  /* Identity lockup. Same motion principle as the mobile cards (.stc-ident): one fixed-size element whose
+     position is a single transform; it is centred first, then glides along one straight line to the top-left
+     with one transition and one easing. Logo, name and kicker never animate separately (no width / font-size /
+     alignment changes), so their relative alignment cannot drift. */
   .hc-card-ident {
-    position: absolute; z-index: 3; left: 50%; top: 50%; width: 80%; max-width: 100%;
-    display: flex; flex-direction: column; align-items: center; gap: 0.9rem; text-align: center;
-    transform: translate(-50%, -50%);
-    transition: left 1s cubic-bezier(0.16, 1, 0.3, 1), top 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1), width 1s ease;
+    position: absolute; z-index: 3; left: 0; top: 0; width: 220px;
+    display: flex; flex-direction: column; align-items: center; gap: 0.7rem; text-align: center;
+    transform-origin: center center;
+    transform: translate(calc(50cqw - 50%), calc(50cqh - 50%)) scale(1.08);
+    will-change: transform;
   }
-  .hc-card.is-moved .hc-card-ident { left: 1.75rem; top: 1.75rem; width: 55%; align-items: flex-start; text-align: left; transform: translate(0, 0); gap: 0.6rem; }
-  .hc-logo { display: block; width: 70%; max-width: 220px; height: 84px; object-fit: contain; filter: brightness(0) invert(1); user-select: none; transition: height 1s ease, width 1s ease; }
-  .hc-card.is-moved .hc-logo { height: 44px; width: 60%; object-position: left center; }
-  .hc-name { margin: 0; font-size: 1.15rem; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; color: #fff; line-height: 1.3; overflow-wrap: anywhere; transition: font-size 1s ease; }
-  .hc-card.is-moved .hc-name { font-size: 0.8rem; letter-spacing: 2.5px; color: #e4e4e7; }
-  .hc-kicker-idle { font-size: 0.62rem; letter-spacing: 2.5px; color: #a1a1aa; text-transform: uppercase; font-weight: 700; margin: 0; transition: opacity 0.5s ease; }
-  .hc-card.is-moved .hc-kicker-idle { opacity: 0; height: 0; overflow: hidden; }
+  /* (1 - 0.62) / 2 = 19% corrects for scaling about the centre, so the scaled lockup's corner sits at 24px/24px */
+  .hc-card.is-moved .hc-card-ident {
+    transform: translate(calc(24px - 19%), calc(24px - 19%)) scale(0.62);
+    transition: transform 1s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  /* a card leaving the centre eases its lockup back instead of snapping */
+  .hc-card[data-pos="l"] .hc-card-ident, .hc-card[data-pos="r"] .hc-card-ident { transition: transform 0.7s cubic-bezier(0.65, 0, 0.35, 1); }
+  @supports not (width: 1cqw) {
+    .hc-card-ident { left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.08); }
+    .hc-card.is-moved .hc-card-ident { left: 0; top: 0; transform: translate(calc(24px - 19%), calc(24px - 19%)) scale(0.62); }
+  }
+  .hc-logo { display: block; width: 72%; height: 84px; margin: 0 auto; object-fit: contain; filter: brightness(0) invert(1); user-select: none; }
+  .hc-name { margin: 0; width: 100%; font-size: 1.15rem; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: #fff; line-height: 1.25; overflow-wrap: anywhere; }
+  .hc-kicker-idle { width: 100%; font-size: 0.62rem; letter-spacing: 2.5px; color: #a1a1aa; text-transform: uppercase; font-weight: 700; margin: 0; transition: opacity 0.5s ease; }
+  .hc-card.is-moved .hc-kicker-idle { opacity: 0; }
   .hc-card-info {
     position: absolute; z-index: 3; left: 2rem; right: 2rem; bottom: 2rem;
     opacity: 0; transform: translateY(18px); pointer-events: none;
@@ -128,17 +164,26 @@ export const HOME_CARDS_CSS = `
 const plainStatus = (status) => (status || '').replace(/[^\p{L}\p{N}\s/]/gu, '').trim();
 const pad2 = (n) => String(n).padStart(2, '0');
 
-function Controls({ count, index, onPrev, onNext, onGoto, statusText, label }) {
+function Controls({ count, index, onPrev, onNext, onGoto, paused, label }) {
+  const arrow = (dir) => (
+    <svg viewBox="0 0 30 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {dir === 'next' ? <path d="M1 6h27M23 1l5 5-5 5" /> : <path d="M29 6H2M7 1L2 6l5 5" />}
+    </svg>
+  );
   return (
-    <div className="hc-nav" role="group" aria-label={label}>
-      <span className="hc-status" aria-live="polite">{statusText}</span>
-      <button type="button" className="hc-arrow" onClick={onPrev} aria-label="Previous card">←</button>
-      <div className="hc-dots">
-        {Array.from({ length: count }, (_, i) => (
-          <button key={i} type="button" className="hc-dot" aria-label={`Show card ${i + 1} of ${count}`} aria-current={i === index ? 'true' : undefined} onClick={() => onGoto(i)} />
-        ))}
+    <div className="hc-cnav" role="group" aria-label={label}>
+      <button type="button" className="hc-carrow is-prev" onClick={onPrev} aria-label="Previous card">{arrow('prev')}</button>
+      <div className="hc-cprogress">
+        <span className={`hc-ccount${paused ? ' hc-cnav-paused' : ''}`} aria-live="polite">
+          {paused ? 'PAUSED' : <><b>{pad2(index + 1)}</b>{` / ${pad2(count)}`}</>}
+        </span>
+        <div className="hc-cdots">
+          {Array.from({ length: count }, (_, i) => (
+            <button key={i} type="button" className="hc-cdot" aria-label={`Show card ${i + 1} of ${count}`} aria-current={i === index ? 'true' : undefined} onClick={() => onGoto(i)} />
+          ))}
+        </div>
       </div>
-      <button type="button" className="hc-arrow" onClick={onNext} aria-label="Next card">→</button>
+      <button type="button" className="hc-carrow is-next" onClick={onNext} aria-label="Next card">{arrow('next')}</button>
     </div>
   );
 }
@@ -159,24 +204,32 @@ function posOf(i, active, n) {
 // `openId` (the centre card whose info panel is expanded). The two are
 // independent of the centre card's automatic identity/video animation, which
 // lives inside the card and only depends on whether it is the centre card.
+//
+// Timer: exactly one setTimeout exists per carousel at any time. It is (re)created by a single effect whose
+// dependencies are everything that should restart the countdown: the centre card (`active`), `openId`, and
+// `epoch`, a counter bumped by every user interaction (card click, expand/collapse, prev/next/dot). Each restart
+// first clears the previous timer (effect cleanup), so a stale timer can never fire and no second one can exist;
+// every restart starts a full AUTO_MS countdown. The timer does not exist while a card is expanded, the tab is
+// hidden or reduced motion is on. There is deliberately no hover/focus pause: a clicked card keeps keyboard
+// focus, which previously held the carousel paused long after the interaction was over.
 function CinematicCarousel({ eyebrow, heading, items, renderCard, navLabel, exploreLabel, onExplore }) {
   const n = items.length;
   const [active, setActive] = useState(0);
   const [openId, setOpenId] = useState(null);
-  const [engaged, setEngaged] = useState(false); // pointer over the stage / focus inside it
+  const [epoch, setEpoch] = useState(0);
   const reduced = usePrefersReducedMotion();
   const visible = usePageVisible();
-  const running = openId === null && !engaged && !reduced && visible && n > 1;
+  const running = openId === null && !reduced && visible && n > 1;
 
   useEffect(() => {
     if (!running) return undefined;
     const t = setTimeout(() => setActive((a) => (a + 1) % n), AUTO_MS);
     return () => clearTimeout(t);
-  }, [running, active, n]);
+  }, [running, active, epoch, n]);
 
-  const goto = useCallback((i) => { setOpenId(null); setActive(((i % n) + n) % n); }, [n]);
+  const goto = useCallback((i) => { setOpenId(null); setActive(((i % n) + n) % n); setEpoch((e) => e + 1); }, [n]);
   const onCardClick = (i) => {
-    if (i === active) setOpenId((cur) => (cur === items[i].id ? null : items[i].id));
+    if (i === active) { setOpenId((cur) => (cur === items[i].id ? null : items[i].id)); setEpoch((e) => e + 1); }
     else goto(i); // a side card becomes the spotlight; it does not auto-expand
   };
 
@@ -187,29 +240,24 @@ function CinematicCarousel({ eyebrow, heading, items, renderCard, navLabel, expl
           <span style={{ fontSize: '0.7rem', color: '#a1a1aa', letterSpacing: '4px', textTransform: 'uppercase', fontWeight: '700' }}>{eyebrow}</span>
           <h2 style={{ fontSize: '2rem', textTransform: 'uppercase', margin: '0.5rem 0 0 0', fontWeight: '900', letterSpacing: '2px', color: '#ffffff' }}>{heading}</h2>
         </div>
-        <Controls
-          count={n}
-          index={active}
-          onPrev={() => goto(active - 1)}
-          onNext={() => goto(active + 1)}
-          onGoto={goto}
-          label={navLabel}
-          statusText={openId !== null || engaged ? 'ROTATION PAUSED' : `${pad2(active + 1)} / ${pad2(n)}`}
-        />
       </div>
 
-      <div
-        className="hc-stage"
-        onMouseEnter={() => setEngaged(true)}
-        onMouseLeave={() => setEngaged(false)}
-        onFocus={() => setEngaged(true)}
-        onBlur={() => setEngaged(false)}
-      >
+      <div className="hc-stage">
         {items.map((item, i) => {
           const pos = posOf(i, active, n);
           return renderCard(item, i, pos, pos === 'c' && openId === item.id, () => onCardClick(i));
         })}
       </div>
+
+      <Controls
+        count={n}
+        index={active}
+        onPrev={() => goto(active - 1)}
+        onNext={() => goto(active + 1)}
+        onGoto={goto}
+        label={navLabel}
+        paused={openId !== null}
+      />
 
       <button className="explore-btn" onClick={onExplore}>
         <span>{exploreLabel}</span>
@@ -472,4 +520,4 @@ export function HomeLaunchCarousel({ launches, isPast, eyebrow, heading, onSelec
       )}
     </>
   );
-                                                                               }
+            }
