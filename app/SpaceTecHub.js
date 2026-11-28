@@ -13,6 +13,8 @@ import { allAgencies, agencyDirectory } from './space-agencies/agencyData';
 import { AllAgenciesPage, findLaunchpadForAgency } from './space-agencies/AgencyDirectory';
 import { logRecentView } from './lib/spaceActivity';
 import SaveButton from './components/SaveButton';
+import Starfield from './components/Starfield';
+import FeaturedApod from './components/FeaturedApod';
 import MobileBottomNav from './components/MobileBottomNav';
 import useIsMobile from './lib/useIsMobile';
 import MobileSearchScreen from './mobile/MobileSearchScreen';
@@ -375,10 +377,12 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
   const [liveSatelliteCount, setLiveSatelliteCount] = useState(null);
   const [issLivePos, setIssLivePos] = useState(null);
 
-  const canvasRef = useRef(null);
-
+  // Slideshow: slot 0 is the real APOD image — only when a valid image APOD
+  // exists (live or archived). No stand-in stock photo is put in that slot;
+  // without an APOD the slideshow simply runs on its three existing backdrops.
+  const apodSlideUrl = apodData?.apod?.mediaType === 'image' ? apodData.apod.url.replace(/'/g, '%27').replace(/\)/g, '%29') : null;
   const spaceBackgrounds = [
-    apodData?.media_type === 'image' ? apodData.url : 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072',
+    ...(apodSlideUrl ? [apodSlideUrl] : []),
     'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?q=80&w=2070',
     'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?q=80&w=2072',
     'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=2069'
@@ -627,54 +631,6 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
       cancelled = true;
       clearInterval(tickTimer);
       clearInterval(refreshTimer);
-    };
-  }, []);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    let animationFrameId;
-
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const handleResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-    window.addEventListener('resize', handleResize);
-
-    const stars = Array.from({ length: 180 }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      size: Math.random() * 1.2 + 0.3,
-      alpha: Math.random() * 0.7 + 0.3,
-      speed: Math.random() * 0.2 + 0.05
-    }));
-
-    const render = () => {
-      ctx.clearRect(0, 0, width, height);
-      stars.forEach((star) => {
-        star.y -= star.speed;
-        if (star.y < 0) {
-          star.y = height;
-          star.x = Math.random() * width;
-        }
-        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    render();
-
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      cancelAnimationFrame(animationFrameId);
     };
   }, []);
 
@@ -1005,7 +961,7 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
       <div className="dark-overlay" />
 
       {/* STARFIELD CANVAS */}
-      <canvas ref={canvasRef} style={{ position: 'fixed', inset: 0, zIndex: 2, pointerEvents: 'none' }} />
+      <Starfield zIndex={2} />
 
       {/* HEADER */}
       <motion.header 
@@ -1794,29 +1750,8 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
           </motion.div>
         </section>
 
-        {/* FEATURED OBSERVATION */}
-        {apodData && !isMobile && (
-          <section className="content-container" style={{ paddingBottom: '5rem' }}>
-            <motion.div 
-              initial={{ opacity: 0, y: 40 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.8 }}
-              className="glass-card" 
-              style={{ padding: '3rem', borderRadius: '2px' }}
-            >
-              <span style={{ fontSize: '0.7rem', color: '#a1a1aa', letterSpacing: '4px', textTransform: 'uppercase', fontWeight: '700' }}>
-                // TODAY'S FEATURED DEEP SPACE OBSERVATION
-              </span>
-              <h2 style={{ fontSize: '2rem', textTransform: 'uppercase', margin: '1rem 0 1.2rem 0', fontWeight: '900', letterSpacing: '2px', color: '#ffffff' }}>
-                {apodData.title}
-              </h2>
-              <p style={{ color: '#a1a1aa', lineHeight: '1.8', maxWidth: '900px', fontSize: '0.95rem', margin: 0, fontWeight: '300' }}>
-                {apodData.explanation}
-              </p>
-            </motion.div>
-          </section>
-        )}
+        {/* FEATURED OBSERVATION — one shared component for desktop + mobile */}
+        <FeaturedApod apodData={apodData} />
 
         {/* AGENCIES SECTION */}
         <section id="agencies" className="content-container" style={{ paddingBottom: '6rem', scrollMarginTop: '8rem' }}>
@@ -3449,4 +3384,4 @@ function LaunchCountdownModal({ launch, weather, onClose, spaceBackgrounds }) {
       </motion.div>
     </motion.div>
   );
-    }
+        }
