@@ -1741,13 +1741,6 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
             // LIVE SPACE INTELLIGENCE
             {!isMobile && <span className="st-li-live">LIVE</span>}
           </span>
-          {!isMobile && (
-            <NextLaunchHighlight
-              launches={upcomingLaunches}
-              isLaunchPast={isLaunchPast}
-              onSelect={() => scrollToSection('launches')}
-            />
-          )}
           <motion.div 
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -1778,13 +1771,20 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
                     const unit = !isMobile && /^([\d,]+) (TRACKED|WORLDWIDE|SCHEDULED)$/.exec(stat.val);
                     if (isMobile) return stat.val;
                     return unit
-                      ? <><span className="st-li-num">{unit[1]}</span> {unit[2]}</>
+                      ? <><span className="st-li-num">{unit[1]}</span><span className="st-li-unit">{unit[2]}</span></>
                       : <span className="st-li-num">{stat.val}</span>;
                   })()}
                 </span>
               </div>
             ))}
           </motion.div>
+          {!isMobile && (
+            <NextLaunchHighlight
+              launches={upcomingLaunches}
+              isLaunchPast={isLaunchPast}
+              onSelect={() => scrollToSection('launches')}
+            />
+          )}
         </section>
 
         {/* FEATURED OBSERVATION */}
@@ -3416,4 +3416,4 @@ function LaunchCountdownModal({ launch, weather, onClose, spaceBackgrounds }) {
       </motion.div>
     </motion.div>
   );
-    }
+        }
