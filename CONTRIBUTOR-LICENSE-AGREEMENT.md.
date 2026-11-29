@@ -1,0 +1,175 @@
+SPACETEC CONTRIBUTOR LICENSE AGREEMENT
+
+Version 1.0
+
+1. Purpose
+
+This Contributor License Agreement ("Agreement") establishes the intellectual property rights and permissions governing contributions submitted to the SpaceTec project.
+
+Its purpose is to protect the ownership rights of individual contributors while ensuring that SpaceTec can continue developing, maintaining, distributing, and commercially operating the project.
+
+2. Definitions
+
+For the purposes of this Agreement:
+
+"Project" means SpaceTec, including its software, applications, repositories, services, and associated products.
+
+"Maintainer" means Spandan Samal or any person or legal entity properly authorized to maintain or operate SpaceTec.
+
+"Contribution" means any original code, documentation, design, graphics, technical material, or other work intentionally submitted to the Project for inclusion.
+
+"Contributor" means an individual or organization submitting a Contribution.
+
+3. Ownership of Contributions
+
+3.1. Contributors retain ownership and copyright of their original Contributions.
+
+3.2. Submission or acceptance of a Contribution does not automatically transfer copyright ownership to Spandan Samal or SpaceTec.
+
+3.3. Contributors remain entitled to receive appropriate attribution for their Contributions.
+
+3.4. Contributors may independently use their own Contributions, subject to any applicable third-party rights and other legal obligations.
+
+3.5. Ownership of a Contribution does not grant its author ownership of the pre-existing SpaceTec codebase, architecture, branding, or other proprietary Project materials.
+
+4. Licence Granted to SpaceTec
+
+4.1. In exchange for the opportunity to contribute to the Project, the Contributor grants SpaceTec and its authorized successors and assigns a worldwide, perpetual, non-exclusive, royalty-free, irrevocable licence, to the maximum extent permitted by applicable law, to:
+
+- Use and reproduce the Contribution.
+- Incorporate the Contribution into SpaceTec and its products.
+- Modify, adapt, maintain, and improve the Contribution.
+- Create derivative works based on the Contribution.
+- Distribute and publicly display the Contribution.
+- Make the Contribution available in source-code and compiled forms.
+- Use and commercially exploit the Contribution.
+- Sublicense the Contribution to authorized third parties.
+- Transfer or assign the granted licence as part of a legitimate transfer of the Project or its relevant business assets.
+
+4.2. The licence applies to current and future versions of SpaceTec and its associated products and services.
+
+4.3. The licence does not require SpaceTec to pay royalties or recurring compensation for the permissions granted under this Agreement.
+
+4.4. The licence survives the Contributor's departure from the Project, removal of their account, or discontinuation of their participation.
+
+4.5. To the extent permitted by applicable law, the licence cannot be unilaterally withdrawn after the Contribution has been accepted under this Agreement.
+
+5. Contributor Representations and Responsibilities
+
+The Contributor represents and agrees that:
+
+5.1. They have the legal authority to submit the Contribution and grant the rights described in this Agreement.
+
+5.2. The Contribution is their original work or they have obtained all necessary permissions to submit it.
+
+5.3. They will disclose any third-party code, libraries, assets, datasets, or other materials included in their Contribution.
+
+5.4. They will identify applicable third-party licences and restrictions.
+
+5.5. They will not knowingly submit malicious code, unauthorized copyrighted materials, confidential information, or materials belonging to another person or organization without permission.
+
+5.6. They will not knowingly introduce security vulnerabilities or intentionally compromise the Project.
+
+5.7. They will disclose any employment, contractual, institutional, or other obligations that could affect their authority to contribute.
+
+6. Third-Party Materials
+
+6.1. Contributions containing third-party materials must clearly identify those materials and their applicable licences.
+
+6.2. Contributors cannot grant SpaceTec rights that they do not possess.
+
+6.3. Third-party materials remain governed by their respective licences and legal restrictions.
+
+6.4. SpaceTec may decline any Contribution whose licensing conditions are incompatible with the Project's intended distribution or commercial use.
+
+7. Commercial Use
+
+7.1. SpaceTec may use accepted Contributions in commercial products, services, subscriptions, applications, and other business activities.
+
+7.2. SpaceTec may distribute products incorporating accepted Contributions without obtaining additional permission or paying additional royalties to the Contributor, subject to applicable law and this Agreement.
+
+7.3. The Contributor retains ownership of their original Contribution but does not receive an automatic ownership interest, revenue share, employment relationship, partnership interest, or financial entitlement in SpaceTec.
+
+7.4. Any separate compensation or commercial arrangement must be agreed upon in writing.
+
+8. Attribution
+
+8.1. SpaceTec will make reasonable efforts to preserve appropriate contributor attribution in project history, copyright notices, documentation, or other relevant records.
+
+8.2. Attribution does not imply endorsement, employment, partnership, or continuing involvement.
+
+8.3. SpaceTec may reorganize, modify, or remove attribution from particular interface elements where reasonably necessary, without intentionally misrepresenting authorship.
+
+9. No Obligation to Accept Contributions
+
+9.1. Submission of a Contribution does not guarantee its acceptance, integration, publication, or continued use.
+
+9.2. SpaceTec retains discretion over project direction, technical implementation, review, and acceptance of Contributions.
+
+9.3. SpaceTec may modify, replace, discontinue, or remove Contributions from future versions.
+
+9.4. Removal of a Contribution from a future version does not automatically terminate rights already granted under this Agreement.
+
+10. Future Project Ownership and Transfers
+
+10.1. The Contributor acknowledges that SpaceTec may eventually operate through a company, organization, or other legally recognized entity.
+
+10.2. The Contributor authorizes the transfer or assignment of the licence granted under this Agreement to a successor or acquiring entity as part of a legitimate transfer, restructuring, acquisition, or sale of SpaceTec or substantially all of its relevant business assets.
+
+10.3. Such a transfer does not automatically transfer the Contributor's copyright ownership in their original Contribution.
+
+10.4. Any successor or assignee receiving these rights remains subject to the applicable terms of this Agreement.
+
+11. No Warranty
+
+11.1. Unless separately agreed in writing, Contributions are provided without warranties of any kind, to the maximum extent permitted by applicable law.
+
+11.2. Nothing in this Agreement excludes liability or obligations that cannot legally be excluded.
+
+12. No Partnership or Employment
+
+This Agreement does not establish an employment relationship, partnership, joint venture, agency relationship, or ownership interest between the Contributor and SpaceTec.
+
+13. Withdrawal and Termination
+
+13.1. A Contributor may stop participating in the Project at any time.
+
+13.2. Ending participation does not revoke licences already granted for accepted Contributions, to the extent permitted by applicable law.
+
+13.3. Any separate dispute concerning breach of this Agreement or rights that cannot legally be made irrevocable remains subject to applicable law.
+
+14. Governing Law
+
+This Agreement is subject to the laws applicable to the parties and the relevant legal relationship.
+
+Any specific governing law and dispute-resolution jurisdiction must be agreed upon in writing before this Agreement is used as a binding legal instrument.
+
+15. Acceptance
+
+By signing or otherwise expressly accepting this Agreement through an authorized written process, the Contributor acknowledges that:
+
+- They retain ownership of their original Contributions.
+- They grant SpaceTec the licence described in this Agreement.
+- SpaceTec may use accepted Contributions commercially.
+- The licence survives their departure from the Project.
+- They have read and understood the terms.
+
+Contributor Information
+
+Full Legal Name:
+
+GitHub Username:
+
+Email Address:
+
+Date of Acceptance:
+
+Signature or Recorded Electronic Acceptance:
+
+---
+
+Project: SpaceTec
+
+Project Maintainer: Spandan Samal
+
+Agreement Version: 1.0
