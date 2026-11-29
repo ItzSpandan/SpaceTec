@@ -14,7 +14,6 @@ import { AllAgenciesPage, findLaunchpadForAgency } from './space-agencies/Agency
 import { logRecentView } from './lib/spaceActivity';
 import SaveButton from './components/SaveButton';
 import Starfield from './components/Starfield';
-import FeaturedApod from './components/FeaturedApod';
 import MobileBottomNav from './components/MobileBottomNav';
 import useIsMobile from './lib/useIsMobile';
 import MobileSearchScreen from './mobile/MobileSearchScreen';
@@ -377,12 +376,26 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
   const [liveSatelliteCount, setLiveSatelliteCount] = useState(null);
   const [issLivePos, setIssLivePos] = useState(null);
 
-  // Slideshow: slot 0 is the real APOD image — only when a valid image APOD
-  // exists (live or archived). No stand-in stock photo is put in that slot;
-  // without an APOD the slideshow simply runs on its three existing backdrops.
-  const apodSlideUrl = apodData?.apod?.mediaType === 'image' ? apodData.apod.url.replace(/'/g, '%27').replace(/\)/g, '%29') : null;
+  // Slideshow slot 0 is the real NASA APOD image (server-validated: never the NASA
+  // logo/placeholder). If there is no valid image APOD, or the browser fails to
+  // load it, slot 0 reverts to the ORIGINAL slideshow photo — nothing else changes.
+  const FALLBACK_SLOT0 = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072';
+  const [apodImageFailed, setApodImageFailed] = useState(false);
+  const apodImageUrl = apodData?.apod?.mediaType === 'image' ? apodData.apod.url : null;
+  useEffect(() => {
+    setApodImageFailed(false);
+    if (!apodImageUrl) return undefined;
+    let cancelled = false;
+    const probe = new window.Image();
+    probe.onerror = () => { if (!cancelled) setApodImageFailed(true); };
+    probe.src = apodImageUrl;
+    return () => { cancelled = true; probe.onerror = null; };
+  }, [apodImageUrl]);
+  const apodSlideUrl = apodImageUrl && !apodImageFailed
+    ? apodImageUrl.replace(/'/g, '%27').replace(/\)/g, '%29')
+    : null;
   const spaceBackgrounds = [
-    ...(apodSlideUrl ? [apodSlideUrl] : []),
+    apodSlideUrl || FALLBACK_SLOT0,
     'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?q=80&w=2070',
     'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?q=80&w=2072',
     'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?q=80&w=2069'
@@ -1750,8 +1763,29 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
           </motion.div>
         </section>
 
-        {/* FEATURED OBSERVATION — one shared component for desktop + mobile */}
-        <FeaturedApod apodData={apodData} />
+        {/* FEATURED OBSERVATION */}
+        {apodData?.apod && !isMobile && (
+          <section className="content-container" style={{ paddingBottom: '5rem' }}>
+            <motion.div 
+              initial={{ opacity: 0, y: 40 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8 }}
+              className="glass-card" 
+              style={{ padding: '3rem', borderRadius: '2px' }}
+            >
+              <span style={{ fontSize: '0.7rem', color: '#a1a1aa', letterSpacing: '4px', textTransform: 'uppercase', fontWeight: '700' }}>
+                {apodData.isToday ? "// TODAY'S FEATURED DEEP SPACE OBSERVATION" : `// FROM THE ARCHIVE · NASA APOD ${apodData.apod.date}`}
+              </span>
+              <h2 style={{ fontSize: '2rem', textTransform: 'uppercase', margin: '1rem 0 1.2rem 0', fontWeight: '900', letterSpacing: '2px', color: '#ffffff' }}>
+                {apodData.apod.title}
+              </h2>
+              <p style={{ color: '#a1a1aa', lineHeight: '1.8', maxWidth: '900px', fontSize: '0.95rem', margin: 0, fontWeight: '300' }}>
+                {apodData.apod.explanation}
+              </p>
+            </motion.div>
+          </section>
+        )}
 
         {/* AGENCIES SECTION */}
         <section id="agencies" className="content-container" style={{ paddingBottom: '6rem', scrollMarginTop: '8rem' }}>
