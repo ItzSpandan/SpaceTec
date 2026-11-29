@@ -1,7 +1,7 @@
 // Desktop-only homepage refinements. Everything sits inside the exact complement
 // of the phone breakpoint (see app/lib/useIsMobile.js), so phones match nothing.
 export const DESKTOP_HOME_CSS = `
-  .st-hero-apod, .st-next-section, .st-next, .st-li-live { display: none; }
+  .st-hero-apod, .st-motion-section, .st-li-live { display: none; }
 
   @media not all and (max-width: 767px) {
     /* ---------- Hero APOD ---------- */
@@ -66,29 +66,52 @@ export const DESKTOP_HOME_CSS = `
 
     /* ---------- Next launch ---------- */
     .st-hub #telemetry { padding-bottom: 3.5rem !important; }
-    .st-next-section { display: block; padding-bottom: 5rem; }
-    /* same translucent black glass as the featured observation card */
-    .st-next {
-      display: flex; flex-direction: column; align-items: center; gap: 1.25rem; text-align: center;
-      box-sizing: border-box; width: 100%; max-width: 920px; margin: 0 auto; padding: 3rem 2rem;
-      background: rgba(14,14,14,0.45);
-      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    /* ---------- Space in motion ---------- */
+    .st-motion-section { display: block; padding-bottom: 5rem; }
+    .st-motion-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+    .st-motion-title { margin: 0; font-size: 2.2rem; font-weight: 900; letter-spacing: 4px; color: #fff; }
+    .st-motion-nav { display: flex; gap: 0.5rem; }
+    .st-motion-nav button { width: 42px; height: 42px; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; background: rgba(14,14,14,0.55); color: #fff; font: inherit; font-size: 0.85rem; cursor: pointer; }
+    .st-motion-nav button:hover { border-color: #fff; }
+    .st-motion-nav button:focus-visible, .st-motion-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .st-motion-stage { position: relative; height: 580px; overflow: hidden; }
+    .st-motion-card {
+      --w: clamp(260px, 26vw, 330px); --main: clamp(440px, 44vw, 560px);
+      position: absolute; top: 0; left: 50%; width: var(--w); height: 100%; box-sizing: border-box;
+      display: flex; flex-direction: column; overflow: hidden; cursor: pointer;
+      background: rgba(14,14,14,0.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
       border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
-      cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease;
+      /* neighbours sit one gap outside the centred card */
+      transform: translateX(calc(-50% + var(--side) * (var(--main) / 2 + var(--w) / 2 + 1rem)));
+      transition: transform 0.7s cubic-bezier(0.22,0.61,0.36,1), opacity 0.7s ease, width 0.7s ease, visibility 0.7s;
     }
-    .st-next:hover { background: rgba(14,14,14,0.62); border-color: rgba(255,255,255,0.32); }
-    .st-next:focus-visible { outline: 1px solid #fff; outline-offset: 6px; }
-    .st-next-label { margin: 0; font-size: 2.4rem; line-height: 1.2; letter-spacing: 5px; color: #ffffff; font-weight: 900; }
-    .st-next-name { max-width: 720px; font-size: 1.1rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #fff; line-height: 1.5; border-bottom: 1px solid transparent; transition: border-color 0.2s ease; }
-    .st-next:hover .st-next-name { border-bottom-color: rgba(255,255,255,0.6); }
-    .st-next-empty { font-size: 0.7rem; color: #a1a1aa; }
-    /* same countdown as the launch view, scaled down as one piece so its proportions hold */
-    .st-next .st-lm-cd-units { zoom: 1.25; flex-wrap: nowrap !important; }
-    .st-next .st-lm-cd-unit { flex: 0 0 100px !important; }
-    .st-next .st-lm-cd-lbl { font-size: 0.62rem !important; }
+    .st-motion-card.is-centre { width: var(--main); z-index: 1; border-color: rgba(255,255,255,0.22); cursor: default; }
+    .st-motion-card.is-centre[role="button"] { cursor: pointer; }
+    .st-motion-card.is-next { border-color: rgba(255,255,255,0.4); }
+    .st-motion-media { position: relative; flex: 0 0 180px; min-height: 0; overflow: hidden; background: #0a0a0a; }
+    .st-motion-card.is-next .st-motion-media { flex-basis: 150px; }
+    .st-motion-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.05); }
+    .st-motion-credit { position: absolute; right: 8px; bottom: 6px; font-size: 0.55rem; color: #d4d4d8; text-shadow: 0 0 4px #000; }
+    .st-motion-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.7rem; padding: 1.25rem 1.4rem; overflow: hidden; }
+    .st-motion-card.is-next .st-motion-body { align-items: center; justify-content: safe center; text-align: center; }
+    .st-motion-body p, .st-motion-body h3 { margin: 0; }
+    .st-motion-kicker { font-size: 1.7rem; font-weight: 900; letter-spacing: 4px; color: #fff; }
+    .st-motion-meta { font-size: 0.62rem; font-weight: 700; letter-spacing: 2px; color: #a1a1aa; }
+    .st-motion-status { display: inline-block; margin-right: 0.7rem; padding: 0.2rem 0.45rem; border: 1px solid rgba(255,255,255,0.45); color: #fff; }
+    .st-motion-name { font-size: 1rem; font-weight: 700; letter-spacing: 1px; line-height: 1.4; text-transform: uppercase; color: #fff; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex-shrink: 0; }
+    .st-motion-date { font-size: 0.85rem; letter-spacing: 1px; color: #e4e4e7; }
+    .st-motion-text { font-size: 0.8rem; line-height: 1.6; color: #a1a1aa; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; flex-shrink: 0; }
+    .st-motion-card.is-next .st-motion-text { -webkit-line-clamp: 2; }
+    .st-motion-link { margin-top: auto; align-self: flex-start; font-size: 0.65rem; letter-spacing: 2px; color: #fff; }
+    .st-motion-count { margin: 1rem 0 0; text-align: center; font-size: 0.6rem; letter-spacing: 3px; color: #71717a; }
+    /* the launch view's countdown, scaled to the card */
+    .st-motion .st-lm-cd-units { zoom: 1; width: 100%; flex-wrap: nowrap !important; flex-shrink: 0; }
+    .st-motion .st-lm-cd-val { font-size: clamp(2.2rem, 4vw, 3.25rem) !important; }
+    .st-motion .st-lm-cd-unit { flex: 1 1 0 !important; min-width: 0; padding: 0 0.4rem !important; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .st-li-live::before { animation: none; }
+    .st-motion-card { transition: none !important; }
   }
 `;
