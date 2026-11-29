@@ -55,3 +55,24 @@ Feature suggestions are welcome. Please explain the problem the proposed feature
 Questions
 For questions or clarification, use the repository's GitHub Discussions or issue-tracking facilities where available.
 Thank you for helping improve SpaceTec.
+
+Contributor Licensing Requirements
+
+SpaceTec welcomes external contributions while respecting the intellectual property rights of individual contributors.
+
+Before a contribution can be accepted and merged into the official project, contributors must agree to the SpaceTec Contributor License Agreement (CLA).
+
+Under the agreement:
+
+- Contributors retain ownership of their original work.
+- Contributors grant SpaceTec a perpetual, worldwide, royalty-free, non-exclusive licence to use, modify, incorporate, distribute, and commercially exploit accepted contributions.
+- The granted permissions survive the contributor's departure from the project.
+- Contributors must have the necessary rights and permissions to submit their work.
+- Third-party code, libraries, assets, and other materials must be properly disclosed.
+- Contributors do not automatically receive ownership or commercial rights over the existing SpaceTec codebase.
+
+Contributing to SpaceTec does not automatically establish employment, partnership, compensation, or an ownership interest in the project.
+
+The project maintainers reserve the right to review, accept, reject, modify, or discontinue contributions.
+
+Please read the complete "CONTRIBUTOR-LICENSE-AGREEMENT.md" before submitting a contribution.
