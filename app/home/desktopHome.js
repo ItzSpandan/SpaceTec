@@ -1,7 +1,7 @@
 // Desktop-only homepage refinements. Everything sits inside the exact complement
 // of the phone breakpoint (see app/lib/useIsMobile.js), so phones match nothing.
 export const DESKTOP_HOME_CSS = `
-  .st-hero-apod, .st-next, .st-li-live { display: none; }
+  .st-hero-apod, .st-next-section, .st-next, .st-li-live { display: none; }
 
   @media not all and (max-width: 767px) {
     /* ---------- Hero APOD ---------- */
@@ -65,21 +65,27 @@ export const DESKTOP_HOME_CSS = `
     @media (max-width: 1023px) { .st-hub .st-li-label { letter-spacing: 0.5px !important; font-size: 0.53rem !important; } }
 
     /* ---------- Next launch ---------- */
+    .st-hub #telemetry { padding-bottom: 3.5rem !important; }
+    .st-next-section { display: block; padding-bottom: 5rem; }
+    /* same translucent black glass as the featured observation card */
     .st-next {
-      display: flex; flex-direction: column; align-items: center; gap: 0.9rem; text-align: center;
-      width: fit-content; min-width: 360px; max-width: 100%; margin: 3.75rem auto 0; padding: 0 1rem;
-      cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 1.25rem; text-align: center;
+      box-sizing: border-box; width: 100%; max-width: 920px; margin: 0 auto; padding: 3rem 2rem;
+      background: rgba(14,14,14,0.45);
+      -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+      cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease;
     }
+    .st-next:hover { background: rgba(14,14,14,0.62); border-color: rgba(255,255,255,0.32); }
     .st-next:focus-visible { outline: 1px solid #fff; outline-offset: 6px; }
-    .st-next-label { font-size: 0.7rem; letter-spacing: 5px; color: #b4b4bc; font-weight: 700; transition: color 0.2s ease; }
-    .st-next:hover .st-next-label { color: #ffffff; }
-    .st-next-name { max-width: 720px; font-size: 1.08rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #fff; line-height: 1.5; border-bottom: 1px solid transparent; transition: border-color 0.2s ease; }
+    .st-next-label { margin: 0; font-size: 2.4rem; line-height: 1.2; letter-spacing: 5px; color: #ffffff; font-weight: 900; }
+    .st-next-name { max-width: 720px; font-size: 1.1rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #fff; line-height: 1.5; border-bottom: 1px solid transparent; transition: border-color 0.2s ease; }
     .st-next:hover .st-next-name { border-bottom-color: rgba(255,255,255,0.6); }
     .st-next-empty { font-size: 0.7rem; color: #a1a1aa; }
     /* same countdown as the launch view, scaled down as one piece so its proportions hold */
-    .st-next .st-lm-cd-units { zoom: 0.94; flex-wrap: nowrap !important; }
-    .st-next .st-lm-cd-unit { flex: 0 0 96px !important; }
-    .st-next .st-lm-cd-lbl { font-size: 0.68rem !important; }
+    .st-next .st-lm-cd-units { zoom: 1.25; flex-wrap: nowrap !important; }
+    .st-next .st-lm-cd-unit { flex: 0 0 100px !important; }
+    .st-next .st-lm-cd-lbl { font-size: 0.62rem !important; }
   }
 
   @media (prefers-reduced-motion: reduce) {
