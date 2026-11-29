@@ -56,7 +56,7 @@ export default function NextLaunchHighlight({ launches, isLaunchPast, onSelect }
         }
       }}
     >
-      <span className="st-next-label">NEXT LAUNCH</span>
+      <h2 className="st-next-label">NEXT LAUNCH</h2>
       {next ? (
         <>
           <span className="st-next-name">{next.launch.name}</span>
