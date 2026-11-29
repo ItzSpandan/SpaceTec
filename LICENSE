@@ -1,10 +1,74 @@
 PROPRIETARY SOFTWARE LICENSE
+
 ALL RIGHTS RESERVED
+
 Copyright (c) 2026 Spandan Samal
+
 All rights reserved.
-The SpaceTec project and its original materials are protected by applicable copyright and intellectual property laws.
-No permission is granted to reproduce, redistribute, modify, commercially exploit, or create derivative works from the proprietary materials without prior written authorization from the copyright owner, except where permitted by applicable law or platform terms.
-Public availability of this repository does not constitute a general licence to reuse its proprietary materials.
-Contributions from external developers are governed by separate written contributor terms. Contributors retain ownership of their original contributions while granting SpaceTec the agreed rights to use, modify, incorporate, maintain, and distribute those contributions.
-Third-party materials remain subject to their respective licences and ownership rights.
-All rights not expressly granted are reserved.
+
+1. Ownership and Intellectual Property
+
+SpaceTec is a proprietary software project.
+
+Unless otherwise identified, the original source code, software architecture, original designs, interfaces, documentation, graphics, and other original materials created for SpaceTec are the intellectual property of Spandan Samal.
+
+All rights, title, and interest in these original materials remain with their respective copyright owners.
+
+2. Restrictions on Unauthorized Use
+
+Except where expressly authorized in writing by the applicable copyright owner or permitted by applicable law, no person or organization is permitted to:
+
+- Reproduce, copy, or redistribute proprietary source code or protected project materials.
+- Modify, adapt, or create derivative works from proprietary project materials.
+- Incorporate proprietary materials into another software product or service.
+- Publish or distribute modified or unmodified copies of proprietary materials.
+- Sell, sublicense, commercially exploit, or otherwise use proprietary materials for commercial purposes.
+- Remove or alter copyright notices or ownership attributions.
+- Present proprietary materials as their own original work.
+
+Any permissions beyond those granted by applicable law or platform terms require prior written authorization from the applicable copyright owner.
+
+3. Public Repository and Limited Platform Permissions
+
+Public availability of the SpaceTec repository does not constitute a general open-source licence or grant unrestricted rights to reuse its contents.
+
+Users may access and view the repository subject to GitHub's applicable terms and permissions.
+
+Nothing in this notice attempts to override permissions that GitHub expressly grants under its platform terms.
+
+Such platform permissions do not constitute general authorization for independent commercial exploitation of SpaceTec's proprietary materials.
+
+4. External Contributions
+
+External contributions are governed by a separate Contributor License Agreement or other written agreement accepted by the relevant contributor.
+
+Unless otherwise agreed in writing:
+
+- Contributors retain ownership of their original contributions.
+- Contributors grant SpaceTec the rights specified in the applicable contributor agreement.
+- Acceptance of a contribution does not automatically transfer its copyright ownership to Spandan Samal.
+- Contributions do not grant contributors ownership of the pre-existing SpaceTec project or its proprietary materials.
+
+5. Third-Party Materials
+
+SpaceTec may include or depend on third-party software, libraries, APIs, datasets, images, fonts, graphics, and other materials.
+
+Such materials remain subject to their respective licences, terms of service, and intellectual property rights.
+
+Nothing in this notice claims ownership over third-party materials or overrides their applicable permissions.
+
+6. Permissions and Licensing Requests
+
+Requests for additional permissions, including commercial use, redistribution, modification, or integration into external products, must be submitted to the applicable copyright owner.
+
+Permission must be granted in writing before undertaking any activity that requires such authorization.
+
+7. No Warranty
+
+Unless otherwise required by applicable law, SpaceTec and its associated materials are provided "AS IS", without warranties of any kind, express or implied.
+
+8. Reservation of Rights
+
+All rights not expressly granted are reserved by their respective copyright owners.
+
+Unauthorized use of protected materials may constitute infringement under applicable intellectual property laws and may result in legal action where permitted.
