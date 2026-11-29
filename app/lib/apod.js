@@ -1,39 +1,53 @@
-// Server-only APOD data layer. Import this from server components / route
-// handlers ONLY — it reads SUPABASE_SERVICE_ROLE_KEY and NASA_API_KEY, which
-// must never reach the browser (neither name has the NEXT_PUBLIC_ prefix).
+// Server-only APOD data layer. Import from server components / route handlers
+// ONLY — it reads SUPABASE_SERVICE_ROLE_KEY and NASA_API_KEY (no NEXT_PUBLIC_
+// prefix, so they never reach the browser).
 //
-// Fallback priority implemented by getHomepageApod():
-//   1. today's live APOD from NASA (validated, image reachable) -> archived
-//   2. today's APOD already saved in the archive
-//   3. most recent valid archived APOD (flagged isToday:false)
-//   4. null  (UI shows a clean monochrome fallback — no logo, no stock photo)
+// WHY THIS CHANGED: NASA moved APOD to science.nasa.gov (Sept–Oct 2026). The
+// legacy api.nasa.gov/planetary/apod endpoint now either errors (500/503/timeout)
+// or answers EVERY date with placeholder data: title "NASA Science" and the NASA
+// LOGO as `url`/`hdurl`. The old homepage used that `url` as the background, which
+// is the "NASA logo instead of the APOD" bug. NASA archives the legacy endpoint on
+// 2026-12-01. The primary source is now NASA's WordPress API:
+//   https://science.nasa.gov/wp-json/wp/v2/apod-basic   (no API key)
+//
+// Result priority for getHomepageApod():
+//   1. today's live APOD (new API; legacy API only as a secondary source)
+//   2. today's saved APOD in the archive
+//   3. most recent valid archived APOD (isToday:false)
+//   4. null  -> homepage keeps its existing non-APOD backgrounds
+//
+// Archive (Supabase) problems can NEVER block a valid live APOD: every database
+// call is time-boxed and wrapped, and the live result is returned regardless.
 
 export const APOD_TABLE = 'apod_archive';
 
-const NASA_URL = 'https://api.nasa.gov/planetary/apod';
-const FETCH_TIMEOUT_MS = 6000;
-const IMAGE_CHECK_TIMEOUT_MS = 4000;
-const LIVE_OK_TTL_MS = 30 * 60 * 1000; // re-ask NASA at most every 30 min per instance
-const LIVE_FAIL_TTL_MS = 2 * 60 * 1000; // after a failure, retry after 2 min (auto-recovery, no hammering)
-const IMAGE_OK_TTL_MS = 60 * 60 * 1000;
-const SAVE_TTL_MS = 6 * 60 * 60 * 1000; // don't re-upsert an unchanged record more than every 6 h per instance
+const SCIENCE_BASE = 'https://science.nasa.gov/wp-json/wp/v2/apod-basic';
+const LEGACY_URL = 'https://api.nasa.gov/planetary/apod';
+const SITE_ORIGIN = 'https://science.nasa.gov';
+
+const SCIENCE_TIMEOUT_MS = 4500;
+const LEGACY_TIMEOUT_MS = 3000;
+const LIVE_BUDGET_MS = 8000; // whole live phase (all sources)
+const DB_READ_BUDGET_MS = 3000;
+const DB_WRITE_BUDGET_MS = 2500;
+const LIVE_OK_TTL_MS = 30 * 60 * 1000;
+const LIVE_FAIL_TTL_MS = 2 * 60 * 1000;
+const SAVE_TTL_MS = 6 * 60 * 60 * 1000;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UA = 'SpaceTec/1.0 (APOD background; +https://github.com/ItzSpandan/SpaceTec)';
 
 // ---------------------------------------------------------------------------
-// Dates
+// Dates (NASA publishes on US Eastern time)
 // ---------------------------------------------------------------------------
 
-// NASA publishes APODs on US Eastern time, so "today" means today in
-// America/New_York — not the server's (UTC) or the visitor's local date.
 export function apodTodayET(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/New_York',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(now);
-  return parts; // en-CA => YYYY-MM-DD
+  }).format(now); // en-CA => YYYY-MM-DD
 }
 
 function isRealDate(s) {
@@ -42,25 +56,117 @@ function isRealDate(s) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
+function toYYMMDD(isoDate) {
+  return isoDate.slice(2).replace(/-/g, '');
+}
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+function deriveDate(entry) {
+  const slug = typeof entry.slug === 'string' ? entry.slug : '';
+  if (/^\d{6}$/.test(slug)) {
+    const d = `20${slug.slice(0, 2)}-${slug.slice(2, 4)}-${slug.slice(4, 6)}`;
+    if (isRealDate(d)) return d;
+  }
+  const link = `${entry.link || ''} ${slug}`;
+  const m = link.match(/apod-(\d{4})-([a-z]+)-(\d{1,2})/i);
+  if (m) {
+    const mi = MONTHS.indexOf(m[2].toLowerCase());
+    if (mi >= 0) {
+      const d = `${m[1]}-${String(mi + 1).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
+      if (isRealDate(d)) return d;
+    }
+  }
+  for (const c of [entry.apod_date, entry.date]) {
+    if (typeof c === 'string' && isRealDate(c.slice(0, 10))) return c.slice(0, 10);
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
-// Validation / normalisation
+// Text / URL helpers
 // ---------------------------------------------------------------------------
 
-function cleanHttpUrl(value) {
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
+
+function decodeEntities(s) {
+  return s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&([a-z]+);/gi, (m, n) => (NAMED[n.toLowerCase()] ?? m));
+}
+
+function htmlToText(html) {
+  if (typeof html !== 'string') return '';
+  return decodeEntities(
+    html
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/p>/gi, '\n\n')
+      .replace(/<[^>]*>/g, '')
+  )
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function cleanExplanationText(html) {
+  let t = htmlToText(html).replace(/^Explanation:\s*/i, '');
+  const cut = t.search(/\n\s*(Tomorrow'?s picture|Almost Hyperspace|APOD Public Talk|Random APOD Generator|Yesterday'?s Image)/i);
+  if (cut > 0) t = t.slice(0, cut);
+  return t.trim();
+}
+
+function cleanCreditText(html) {
+  let t = htmlToText(html);
+  for (let i = 0; i < 3; i += 1) {
+    t = t.replace(/^(image|video|illustration|animation|composite|processing)?\s*(credit|copyright|license)(\s*(&|and)\s*(credit|copyright|license))?\s*:?\s*/i, '');
+  }
+  return t.replace(/\s+/g, ' ').trim();
+}
+
+function rendered(v) {
+  if (typeof v === 'string') return v;
+  if (v && typeof v === 'object' && typeof v.rendered === 'string') return v.rendered;
+  return '';
+}
+
+function resolveUrl(value) {
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
+  let v = value.trim();
+  if (!v) return null;
+  if (v.startsWith('//')) v = `https:${v}`;
+  else if (v.startsWith('/')) v = `${SITE_ORIGIN}${v}`;
   let u;
   try {
-    u = new URL(trimmed);
+    u = new URL(v);
   } catch {
     return null;
   }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-  // apod.nasa.gov serves everything over https; avoid mixed-content blocking.
   if (u.protocol === 'http:') u.protocol = 'https:';
   return u.toString();
 }
+
+// NASA's logo / placeholder / generic thumbnail assets are never APOD images.
+function isPlaceholderMedia(url) {
+  return /nasa[-_@]?logo|nasa[-_]?meatball|nasa[-_]?worm|\/logos?[\/._-]|news[-_]?thumbnail|placeholder|default[-_]?thumb/i.test(url || '');
+}
+
+const IMAGE_EXT_RE = /\.(jpe?g|png|gif|webp|avif)(\?|#|$)/i;
+function looksLikeImageUrl(url) {
+  if (!url) return false;
+  if (IMAGE_EXT_RE.test(url)) return true;
+  try {
+    const u = new URL(url);
+    return u.hostname === 'assets.science.nasa.gov' && /\/content\/dam\//.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Normalisation — shared final validation
+// ---------------------------------------------------------------------------
 
 function cleanText(value) {
   if (typeof value !== 'string') return null;
@@ -68,13 +174,8 @@ function cleanText(value) {
   return t.length ? t : null;
 }
 
-// NASA's own placeholder / logo assets must never be shown as the APOD.
-function looksLikeNasaLogo(url) {
-  return /nasa[-_]?(logo|meatball|worm)|\/logo/i.test(url || '');
-}
-
-// Accepts either NASA's raw API shape (media_type, hdurl, ...) or an archive
-// row (apod_date, hd_url, ...). Returns a normalised record or null.
+// Accepts the legacy API shape (media_type, hdurl, ...) or an archive row
+// (apod_date, hd_url, ...). Returns a normalised record, or null if unusable.
 export function normalizeApod(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 
@@ -84,16 +185,19 @@ export function normalizeApod(raw) {
   const title = cleanText(raw.title);
   const explanation = cleanText(raw.explanation);
   if (!title || !explanation) return null;
+  if (/^nasa science$/i.test(title)) return null; // the legacy API's placeholder title
 
   const mediaType = raw.media_type ?? raw.mediaType;
-  if (mediaType !== 'image' && mediaType !== 'video') return null; // 'other' etc. are not renderable
+  if (mediaType !== 'image' && mediaType !== 'video') return null;
 
-  const url = cleanHttpUrl(raw.url);
+  const url = resolveUrl(raw.url);
   if (!url) return null;
-  if (mediaType === 'image' && looksLikeNasaLogo(url)) return null;
+  if (mediaType === 'image' && isPlaceholderMedia(url)) return null;
 
-  const hdUrl = mediaType === 'image' ? cleanHttpUrl(raw.hdurl ?? raw.hd_url) : null;
-  const thumbnailUrl = mediaType === 'video' ? cleanHttpUrl(raw.thumbnail_url ?? raw.thumbnailUrl) : null;
+  const hdRaw = resolveUrl(raw.hdurl ?? raw.hd_url);
+  const hdUrl = mediaType === 'image' && hdRaw && !isPlaceholderMedia(hdRaw) && hdRaw !== url ? hdRaw : null;
+  const thumbRaw = resolveUrl(raw.thumbnail_url ?? raw.thumbnailUrl);
+  const thumbnailUrl = mediaType === 'video' && thumbRaw && !isPlaceholderMedia(thumbRaw) ? thumbRaw : null;
 
   return {
     date,
@@ -101,11 +205,60 @@ export function normalizeApod(raw) {
     explanation,
     mediaType,
     url,
-    hdUrl: hdUrl && !looksLikeNasaLogo(hdUrl) ? hdUrl : null,
+    hdUrl,
     thumbnailUrl,
     copyright: cleanText(raw.copyright),
     serviceVersion: cleanText(raw.service_version ?? raw.serviceVersion),
   };
+}
+
+// science.nasa.gov WordPress entry -> normalised record.
+// The real image is NOT `url` (that is the article page); it is read from the
+// first <center> block of `basic_html` (the classic APOD template) and/or `hdurl`.
+export function normalizeScienceApod(entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+
+  const date = deriveDate(entry);
+  if (!date) return null;
+
+  const title = htmlToText(rendered(entry.title));
+  const explanation = cleanExplanationText(rendered(entry.explanation) || rendered(entry.excerpt));
+  const html = rendered(entry.basic_html);
+  const centerMatch = html.match(/<center[^>]*>([\s\S]*?)<\/center>/i);
+  const block = centerMatch ? centerMatch[1] : html;
+
+  const iframe = block.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+  const videoSrc = block.match(/<(?:source|video)[^>]+src=["']([^"']+)["']/i);
+  const imgSrc = block.match(/<img[^>]+src=["']([^"']+)["']/i);
+  const anchorHref = block.match(/<a[^>]+href=["']([^"']+)["'][^>]*>\s*<img/i);
+
+  const entryHd = resolveUrl(entry.hdurl);
+  const imgUrl = resolveUrl(imgSrc?.[1]);
+  const anchorUrl = resolveUrl(anchorHref?.[1]);
+
+  const embed = resolveUrl(iframe?.[1]) || resolveUrl(videoSrc?.[1]);
+  const wantsVideo = entry.media_type === 'video' || !!embed;
+
+  const pickImage = (...cands) => cands.find((c) => c && !isPlaceholderMedia(c) && looksLikeImageUrl(c)) || null;
+
+  if (wantsVideo) {
+    if (!embed) return null;
+    return normalizeApod({
+      date, title, explanation, media_type: 'video', url: embed,
+      thumbnail_url: pickImage(imgUrl, entryHd),
+      copyright: cleanCreditText(rendered(entry.copyright) || rendered(entry.credit)),
+    });
+  }
+
+  const best = pickImage(anchorUrl, entryHd, imgUrl);
+  if (!best) return null;
+  const other = pickImage(entryHd, anchorUrl, imgUrl);
+  return normalizeApod({
+    date, title, explanation, media_type: 'image',
+    url: best,
+    hdurl: other && other !== best ? other : null,
+    copyright: cleanCreditText(rendered(entry.copyright) || rendered(entry.credit)),
+  });
 }
 
 function toRow(apod, rawResponse) {
@@ -129,81 +282,105 @@ function rowToApod(row) {
 }
 
 // ---------------------------------------------------------------------------
-// Live fetch (with per-instance TTL memo so we don't hit NASA every request)
+// Network helpers
 // ---------------------------------------------------------------------------
 
-const memo = globalThis.__spacetecApodMemo || (globalThis.__spacetecApodMemo = {
-  live: null, // { at, ttl, result: { apod, raw } | null }
-  images: new Map(), // url -> { at, ok }
+const memo = globalThis.__spacetecApodMemo2 || (globalThis.__spacetecApodMemo2 = {
+  live: null, // { at, ttl, result }
   saved: new Map(), // date -> { at, key }
 });
 
-async function fetchWithTimeout(url, opts = {}, ms = FETCH_TIMEOUT_MS, fetchImpl = fetch) {
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+// Returns { ok, status, contentType, ms, json?, error? } — never throws.
+async function fetchJson(url, { timeoutMs, fetchImpl = fetch } = {}) {
+  const started = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ms);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetchImpl(url, { ...opts, signal: controller.signal });
+    const res = await fetchImpl(url, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json', 'User-Agent': UA },
+      signal: controller.signal,
+    });
+    const contentType = res.headers?.get?.('content-type') || '';
+    const out = { ok: res.ok, status: res.status, contentType, ms: Date.now() - started };
+    if (!res.ok) return { ...out, error: `HTTP ${res.status}` };
+    try {
+      out.json = await res.json();
+    } catch {
+      return { ...out, error: 'invalid JSON' };
+    }
+    return out;
+  } catch (err) {
+    return { ok: false, status: 0, contentType: '', ms: Date.now() - started, error: err?.name === 'AbortError' ? `timeout after ${timeoutMs}ms` : String(err?.message || err) };
   } finally {
     clearTimeout(timer);
   }
 }
 
-// Returns { apod, raw } for a valid live APOD, or null on ANY failure
-// (network, timeout, non-2xx, bad JSON, missing/invalid fields).
-async function fetchLiveApod({ fetchImpl = fetch, now = Date.now() } = {}) {
+// One attempt against one source. Returns { ok, apod?, raw?, detail }.
+export async function attemptSource(kind, { fetchImpl = fetch, today = apodTodayET() } = {}) {
+  let url;
+  let timeoutMs = SCIENCE_TIMEOUT_MS;
+  if (kind === 'science-latest') url = `${SCIENCE_BASE}?per_page=1`;
+  else if (kind === 'science-today') url = `${SCIENCE_BASE}/${toYYMMDD(today)}`;
+  else {
+    const key = process.env.NASA_API_KEY || 'DEMO_KEY';
+    url = `${LEGACY_URL}?api_key=${encodeURIComponent(key)}&thumbs=true`;
+    timeoutMs = LEGACY_TIMEOUT_MS;
+  }
+
+  const res = await fetchJson(url, { timeoutMs, fetchImpl });
+  const detail = { source: kind, url: kind === 'legacy' ? LEGACY_URL : url, status: res.status, contentType: res.contentType, ms: res.ms };
+  if (res.error) return { ok: false, detail: { ...detail, error: res.error } };
+
+  const body = res.json;
+  const entry = Array.isArray(body) ? body[0] : body;
+  detail.topLevelKeys = entry && typeof entry === 'object' ? Object.keys(entry).slice(0, 40) : typeof entry;
+
+  const apod = kind === 'legacy' ? normalizeApod(entry) : normalizeScienceApod(entry);
+  if (!apod) {
+    const why = kind === 'legacy' && entry && /^nasa science$/i.test(String(entry.title || ''))
+      ? 'legacy API returned its placeholder ("NASA Science" + NASA logo)'
+      : 'response failed validation (no valid date/title/explanation/media)';
+    return { ok: false, detail: { ...detail, error: why, sample: entry && typeof entry === 'object' ? { title: rendered(entry.title) || entry.title, date: entry.date, slug: entry.slug, media_type: entry.media_type, url: entry.url, hdurl: entry.hdurl } : null } };
+  }
+  return { ok: true, apod, raw: entry, detail: { ...detail, date: apod.date, mediaType: apod.mediaType, imageUrl: apod.url } };
+}
+
+async function fetchLiveApod({ fetchImpl = fetch, now = Date.now(), today } = {}) {
   if (memo.live && now - memo.live.at < memo.live.ttl) return memo.live.result;
 
   let result = null;
-  try {
-    const apiKey = process.env.NASA_API_KEY || 'DEMO_KEY';
-    const res = await fetchWithTimeout(
-      `${NASA_URL}?api_key=${encodeURIComponent(apiKey)}&thumbs=true`,
-      { cache: 'no-store', headers: { Accept: 'application/json' } },
-      FETCH_TIMEOUT_MS,
-      fetchImpl
-    );
-    if (!res.ok) throw new Error(`NASA APOD HTTP ${res.status}`);
-    let raw;
-    try {
-      raw = await res.json();
-    } catch {
-      throw new Error('NASA APOD returned invalid JSON');
+  const run = async () => {
+    for (const kind of ['science-latest', 'science-today', 'legacy']) {
+      const r = await attemptSource(kind, { fetchImpl, today });
+      if (r.ok) return { apod: r.apod, raw: r.raw, source: kind };
+      console.error('APOD source failed:', JSON.stringify(r.detail));
     }
-    const apod = normalizeApod(raw);
-    if (!apod) throw new Error('NASA APOD response failed validation');
-    result = { apod, raw };
+    return null;
+  };
+  try {
+    result = await withTimeout(run(), LIVE_BUDGET_MS, 'APOD live phase');
   } catch (err) {
-    console.error('APOD live fetch failed:', err?.message || err);
+    console.error('APOD live phase failed:', err?.message || err);
     result = null;
   }
-
   memo.live = { at: now, ttl: result ? LIVE_OK_TTL_MS : LIVE_FAIL_TTL_MS, result };
   return result;
 }
 
-// An image APOD is only accepted as "live" if its image URL actually serves
-// an image. (Browsers can't tell the server about a broken <img>, so this is
-// the server-side half of "returned image cannot be loaded".)
-async function imageIsReachable(url, { fetchImpl = fetch, now = Date.now() } = {}) {
-  const hit = memo.images.get(url);
-  if (hit && now - hit.at < IMAGE_OK_TTL_MS) return hit.ok;
-  let ok = false;
-  try {
-    const res = await fetchWithTimeout(url, { method: 'HEAD', cache: 'no-store' }, IMAGE_CHECK_TIMEOUT_MS, fetchImpl);
-    const type = res.headers?.get?.('content-type') || '';
-    ok = res.ok && /^image\//i.test(type);
-  } catch {
-    ok = false;
-  }
-  memo.images.set(url, { at: now, ok });
-  return ok;
-}
-
 // ---------------------------------------------------------------------------
-// Supabase archive (service-role, server-side only)
+// Supabase archive (service role, server only)
 // ---------------------------------------------------------------------------
 
-// supabase-js is imported lazily so this module (and its tests) load without it.
 async function getAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -212,8 +389,6 @@ async function getAdminClient() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-// Reads work with the service key if present, otherwise the anon key (the
-// migration gives the table a public SELECT policy). Writes need the service key.
 async function getReadClient() {
   const admin = await getAdminClient();
   if (admin) return admin;
@@ -230,17 +405,9 @@ export async function saveApodToArchive(apod, rawResponse, { client, now = Date.
   if (prior && prior.key === key && now - prior.at < SAVE_TTL_MS) return { saved: false, reason: 'recently-saved' };
 
   const db = client || (await getAdminClient());
-  if (!db) {
-    console.warn('APOD archive: SUPABASE_SERVICE_ROLE_KEY not configured — not saving.');
-    return { saved: false, reason: 'no-service-key' };
-  }
-  // onConflict on the date primary key: same date => update in place; any other
-  // date is a different row, so older days are never overwritten.
+  if (!db) return { saved: false, reason: 'no-service-key' };
   const { error } = await db.from(APOD_TABLE).upsert(toRow(apod, rawResponse), { onConflict: 'apod_date' });
-  if (error) {
-    console.error('APOD archive save failed:', error.message || error);
-    return { saved: false, reason: 'db-error' };
-  }
+  if (error) return { saved: false, reason: 'db-error', error: error.message || String(error) };
   memo.saved.set(apod.date, { at: now, key });
   return { saved: true };
 }
@@ -249,10 +416,7 @@ async function readArchivedForDate(date, client) {
   const db = client || (await getReadClient());
   if (!db) return null;
   const { data, error } = await db.from(APOD_TABLE).select('*').eq('apod_date', date).maybeSingle();
-  if (error) {
-    console.error('APOD archive read (date) failed:', error.message || error);
-    return null;
-  }
+  if (error) throw new Error(error.message || String(error));
   return data ? rowToApod(data) : null;
 }
 
@@ -265,11 +429,7 @@ async function readMostRecentArchived(onOrBefore, client) {
     .lte('apod_date', onOrBefore)
     .order('apod_date', { ascending: false })
     .limit(10);
-  if (error) {
-    console.error('APOD archive read (recent) failed:', error.message || error);
-    return null;
-  }
-  // newest row that still passes validation
+  if (error) throw new Error(error.message || String(error));
   for (const row of data || []) {
     const apod = rowToApod(row);
     if (apod) return apod;
@@ -278,65 +438,98 @@ async function readMostRecentArchived(onOrBefore, client) {
 }
 
 // ---------------------------------------------------------------------------
-// Public entry point
+// Public entry points
 // ---------------------------------------------------------------------------
 
-// Returns:
-//   { apod, isToday, source } where source is 'live' | 'archive-today' | 'archive-previous'
-//   or null when nothing valid exists anywhere (UI shows the monochrome fallback).
+// -> { apod, isToday, source: 'live'|'archive-today'|'archive-previous' } | null
 export async function getHomepageApod({ fetchImpl = fetch, client, now = new Date() } = {}) {
   const today = apodTodayET(now);
 
-  // Priority 1 — today's live APOD
-  const live = await fetchLiveApod({ fetchImpl, now: now.getTime() });
+  // Priority 1 — live. Archiving is time-boxed and can never block or fail this.
+  const live = await fetchLiveApod({ fetchImpl, now: now.getTime(), today });
   if (live) {
-    const { apod, raw } = live;
-    const imageOk = apod.mediaType === 'video' ? true : await imageIsReachable(apod.url, { fetchImpl, now: now.getTime() });
-    if (imageOk) {
-      // Archive whatever NASA served (keyed by ITS date). Failure to save never blocks display.
-      try {
-        await saveApodToArchive(apod, raw, { client, now: now.getTime() });
-      } catch (err) {
-        console.error('APOD archive save threw:', err?.message || err);
-      }
-      return { apod, isToday: apod.date === today, source: 'live' };
+    try {
+      const res = await withTimeout(saveApodToArchive(live.apod, live.raw, { client, now: now.getTime() }), DB_WRITE_BUDGET_MS, 'APOD archive save');
+      if (!res.saved && res.reason !== 'recently-saved') console.error('APOD archive not saved:', res.reason, res.error || '');
+    } catch (err) {
+      console.error('APOD archive save failed (live APOD still shown):', err?.message || err);
     }
-    console.error('APOD live image unreachable; falling back to archive.');
+    return { apod: live.apod, isToday: live.apod.date === today, source: 'live' };
   }
 
-  // Priority 2 — today's saved APOD
+  // Priority 2 — today's saved
   try {
-    const savedToday = await readArchivedForDate(today, client);
+    const savedToday = await withTimeout(readArchivedForDate(today, client), DB_READ_BUDGET_MS, 'APOD archive read');
     if (savedToday) return { apod: savedToday, isToday: true, source: 'archive-today' };
-
-    // Priority 3 — most recent previously saved APOD (never labelled as today's)
-    const previous = await readMostRecentArchived(today, client);
+    // Priority 3 — latest valid archived (never labelled as today)
+    const previous = await withTimeout(readMostRecentArchived(today, client), DB_READ_BUDGET_MS, 'APOD archive read');
     if (previous) return { apod: previous, isToday: previous.date === today, source: 'archive-previous' };
   } catch (err) {
     console.error('APOD archive lookup failed:', err?.message || err);
   }
-
-  // Priority 4 — caller renders the clean monochrome fallback
-  return null;
+  return null; // Priority 4 — homepage keeps its normal backgrounds
 }
 
-// Used by scripts/sync-apod.mjs (GitHub Actions cron) so a day is archived even
-// if nobody visits the homepage. Fetches live, validates, saves; never reads
-// from the archive. Returns { ok, date?, saved?, reason? }.
+// Used by scripts/sync-apod.mjs (GitHub Actions) so a day is archived even if
+// nobody visits. Fetch live -> validate -> save. Returns { ok, date?, saved?, reason? }.
 export async function syncLiveApodToArchive({ fetchImpl = fetch, client } = {}) {
   const live = await fetchLiveApod({ fetchImpl });
   if (!live) return { ok: false, reason: 'live-fetch-failed' };
-  const { apod, raw } = live;
-  if (apod.mediaType === 'image' && !(await imageIsReachable(apod.url, { fetchImpl }))) {
-    return { ok: false, date: apod.date, reason: 'image-unreachable' };
-  }
-  const res = await saveApodToArchive(apod, raw, { client });
-  return { ok: res.saved || res.reason === 'recently-saved', date: apod.date, saved: res.saved, reason: res.reason };
+  const res = await saveApodToArchive(live.apod, live.raw, { client });
+  return { ok: res.saved || res.reason === 'recently-saved', date: live.apod.date, saved: res.saved, reason: res.reason, error: res.error };
 }
 
-// Test hook
+// Step-by-step report for /api/apod-debug. Never returns secrets.
+export async function diagnoseApod({ fetchImpl = fetch, save = false } = {}) {
+  const today = apodTodayET();
+  const report = {
+    todayET: today,
+    env: {
+      NASA_API_KEY: !!process.env.NASA_API_KEY,
+      SUPABASE_URL: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+      SUPABASE_SERVICE_ROLE_KEY: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
+    },
+    sources: [],
+    chosen: null,
+    archive: {},
+  };
+  let firstGood = null;
+  for (const kind of ['science-latest', 'science-today', 'legacy']) {
+    const r = await attemptSource(kind, { fetchImpl, today });
+    report.sources.push(r.detail);
+    if (r.ok && !firstGood) firstGood = r;
+  }
+  if (firstGood) {
+    const a = firstGood.apod;
+    report.chosen = { source: firstGood.detail.source, date: a.date, title: a.title, mediaType: a.mediaType, url: a.url, hdUrl: a.hdUrl, copyright: a.copyright, isToday: a.date === today };
+    try {
+      const head = await withTimeout(fetchImpl(a.url, { method: 'HEAD', cache: 'no-store' }), 5000, 'image HEAD');
+      report.chosen.imageHead = { status: head.status, contentType: head.headers.get('content-type') };
+    } catch (err) {
+      report.chosen.imageHead = { error: String(err?.message || err) };
+    }
+  }
+  try {
+    const db = await getReadClient();
+    if (!db) report.archive.read = 'no supabase credentials';
+    else {
+      const { count, error } = await db.from(APOD_TABLE).select('apod_date', { count: 'exact', head: true });
+      report.archive.read = error ? `error: ${error.message}` : `ok, ${count} rows`;
+    }
+  } catch (err) {
+    report.archive.read = `error: ${err?.message || err}`;
+  }
+  if (save && firstGood) {
+    try {
+      report.archive.save = await withTimeout(saveApodToArchive(firstGood.apod, firstGood.raw), DB_WRITE_BUDGET_MS, 'save');
+    } catch (err) {
+      report.archive.save = { error: String(err?.message || err) };
+    }
+  }
+  return report;
+}
+
 export function __resetApodMemoForTests() {
   memo.live = null;
-  memo.images.clear();
   memo.saved.clear();
 }
