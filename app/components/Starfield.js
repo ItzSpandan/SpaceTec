@@ -11,49 +11,63 @@ import { useEffect, useRef } from 'react';
 // - Positions use a mild best-candidate sample (2 tries) so stars are random
 //   but not clumped into obvious blobs or voids — never a grid.
 // - Colour: near-white with a very slight cool/warm tint per star.
-// - Depth: size-proportional drift speed (parallax) — larger/nearer stars
-//   move a little faster. Drift is very slow.
+// - Depth: three tiers; nearer/larger stars drift faster (~45–70 px/s) than
+//   far ones (~10–16 px/s) — clearly visible, still calm.
 // - Twinkle: ~40% of stars twinkle, each with its own period, phase and
 //   depth, so nothing flashes in sync. The rest are steady.
-// - Performance: one canvas, one rAF loop capped at ~30fps, paused when the
+// - Performance: one canvas, one rAF loop (capped ~40fps on phones), paused when the
 //   tab is hidden, DPR-aware (capped at 2), resize rescales instead of
 //   regenerating. prefers-reduced-motion draws a static field, no loop.
 
 const TWO_PI = Math.PI * 2;
-const FRAME_MS = 1000 / 30;
 
+// Star count scales with viewport area, capped lower on phones so the single
+// canvas loop stays cheap. (The original starfield used a flat 180.)
 function targetCount(w, h) {
-  return Math.max(170, Math.min(360, Math.round((w * h) / 5200)));
+  const n = Math.round((w * h) / 3000);
+  return w < 768 ? Math.max(220, Math.min(280, n)) : Math.max(300, Math.min(560, n));
 }
 
 function pickColour() {
-  // 70% neutral white, 15% cool, 15% warm — all very desaturated.
+  // ~72% neutral white, ~14% cool, ~14% warm — all very desaturated.
   const r = Math.random();
-  if (r < 0.7) return [255, 255, 255];
-  if (r < 0.85) return [200 + Math.random() * 25, 215 + Math.random() * 20, 255];
-  return [255, 238 + Math.random() * 14, 215 + Math.random() * 25];
+  if (r < 0.72) return [255, 255, 255];
+  if (r < 0.86) return [195 + Math.random() * 30, 212 + Math.random() * 22, 255];
+  return [255, 236 + Math.random() * 16, 210 + Math.random() * 28];
 }
 
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// Three depth tiers: many far, dim, slow stars; fewer mid; a handful of near,
+// bright, faster stars. Size, brightness and speed all follow the tier so the
+// parallax reads as depth, with per-star jitter so nothing moves in lockstep.
 function makeStar(nx, ny) {
-  // u^2.6 -> skewed toward 0 => mostly small/dim, rare bright stars.
-  const u = Math.pow(Math.random(), 2.6);
-  const radius = 0.35 + u * 1.3; // css px: ~0.35 – 1.65
-  const baseAlpha = Math.min(1, 0.28 + u * 0.7 + Math.random() * 0.2);
+  const r = Math.random();
+  const tier = r < 0.54 ? 0 : r < 0.89 ? 1 : 2;
+  const t = Math.random();
+  let radius;
+  let baseAlpha;
+  let speed;
+  if (tier === 0) { radius = lerp(0.35, 0.75, t); baseAlpha = lerp(0.3, 0.65, Math.random()); speed = lerp(10, 16, Math.random()); }
+  else if (tier === 1) { radius = lerp(0.7, 1.25, t); baseAlpha = lerp(0.45, 0.85, Math.random()); speed = lerp(22, 36, Math.random()); }
+  else { radius = lerp(1.2, 2.0, t * t); baseAlpha = lerp(0.75, 1, Math.random()); speed = lerp(45, 70, Math.random()); }
+
   const [cr, cg, cb] = pickColour();
-  const twinkles = Math.random() < 0.4;
+  const twinkles = Math.random() < 0.6;
   return {
     nx,
     ny,
     radius,
     baseAlpha,
     colour: `rgb(${Math.round(cr)},${Math.round(cg)},${Math.round(cb)})`,
-    halo: radius > 1.15,
-    // px/sec upward drift, scaled by size for parallax depth
-    speed: 0.6 + radius * 1.6,
+    halo: tier === 2 && radius > 1.45,
+    speed,
     twinkles,
-    period: 4 + Math.random() * 10, // seconds
+    period: lerp(2.2, 7, Math.random()), // seconds, per star
+    period2: lerp(7, 19, Math.random()), // slow second component => irregular rhythm
     phase: Math.random() * TWO_PI,
-    depth: twinkles ? 0.15 + Math.random() * 0.3 : 0,
+    phase2: Math.random() * TWO_PI,
+    depth: twinkles ? lerp(0.25, 0.6, Math.random()) : 0,
   };
 }
 
@@ -101,6 +115,7 @@ export default function Starfield({ zIndex = 2 }) {
     let lastFrame = 0;
     let startTime = 0;
     let running = false;
+    let frameMs = 0; // uncapped (display rate) on desktop; ~40fps on phones
 
     const resize = () => {
       const w = window.innerWidth;
@@ -109,6 +124,7 @@ export default function Starfield({ zIndex = 2 }) {
       const widthChanged = w !== width;
       width = w;
       height = h;
+      frameMs = w < 768 ? 1000 / 40 : 0;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -129,7 +145,8 @@ export default function Starfield({ zIndex = 2 }) {
         const s = stars[i];
         let a = s.baseAlpha;
         if (s.twinkles && !reduced) {
-          a *= 1 - s.depth + s.depth * (0.5 + 0.5 * Math.sin(s.phase + (t * TWO_PI) / s.period));
+          const tw = 0.5 + 0.35 * Math.sin(s.phase + (t * TWO_PI) / s.period) + 0.15 * Math.sin(s.phase2 + (t * TWO_PI) / s.period2);
+          a *= 1 - s.depth + s.depth * tw;
         }
         const x = s.nx * width;
         const y = s.ny * height;
@@ -150,7 +167,7 @@ export default function Starfield({ zIndex = 2 }) {
 
     const frame = (now) => {
       rafId = requestAnimationFrame(frame);
-      if (now - lastFrame < FRAME_MS) return;
+      if (now - lastFrame < frameMs) return;
       const dt = Math.min((now - lastFrame) / 1000, 0.25);
       lastFrame = now;
       if (!startTime) startTime = now;
@@ -159,9 +176,13 @@ export default function Starfield({ zIndex = 2 }) {
       for (let i = 0; i < stars.length; i += 1) {
         const s = stars[i];
         s.ny -= (s.speed * dt) / height;
+        s.nx += (s.speed * 0.12 * dt) / width; // slight shared lateral drift
         if (s.ny < -0.01) {
           s.ny = 1.01;
           s.nx = Math.random();
+        } else if (s.nx > 1.01) {
+          s.nx = -0.01;
+          s.ny = Math.random();
         }
       }
       draw((now - startTime) / 1000);
