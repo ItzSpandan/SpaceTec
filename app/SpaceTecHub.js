@@ -20,7 +20,7 @@ import MobileSearchScreen from './mobile/MobileSearchScreen';
 import { MobileAgenciesSection, MobileLaunchpadsSection } from './mobile/MobileExploreSections';
 import { HomeAgencyCarousel, HomeLaunchpadCarousel, HomeLaunchCarousel, HOME_CARDS_CSS } from './home/HomeCards';
 import CountdownUnits from './home/CountdownUnits';
-import NextLaunchHighlight from './home/NextLaunchHighlight';
+import SpaceInMotion from './home/SpaceInMotion';
 import HeroApod from './home/HeroApod';
 import { DESKTOP_HOME_CSS } from './home/desktopHome';
 
@@ -1780,13 +1780,13 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
           </motion.div>
         </section>
 
-        {/* NEXT LAUNCH: its own desktop-only section */}
+        {/* SPACE IN MOTION: desktop-only; NEXT LAUNCH is its first card */}
         {!isMobile && (
-          <section className="content-container st-next-section" aria-label="Next launch">
-            <NextLaunchHighlight
+          <section className="content-container st-motion-section">
+            <SpaceInMotion
               launches={upcomingLaunches}
               isLaunchPast={isLaunchPast}
-              onSelect={() => scrollToSection('launches')}
+              onSelectLaunches={() => scrollToSection('launches')}
             />
           </section>
         )}
@@ -3420,4 +3420,4 @@ function LaunchCountdownModal({ launch, weather, onClose, spaceBackgrounds }) {
       </motion.div>
     </motion.div>
   );
-    }
+        }
