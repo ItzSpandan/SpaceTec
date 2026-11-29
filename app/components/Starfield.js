@@ -3,7 +3,8 @@
 import { useEffect, useRef } from 'react';
 
 // Single shared starfield for the homepage (desktop + mobile use the very same
-// canvas; only the star count scales with viewport area).
+// canvas). Phones keep their original field; desktop (>= 768px) has a denser,
+// faster, four-layer monochrome one (see makeDesktopStar).
 //
 // Design notes
 // - Most stars are tiny and dim; brightness/size follow a steep power-law so
@@ -71,7 +72,43 @@ function makeStar(nx, ny) {
   };
 }
 
-function generateStars(count) {
+// Desktop: four depth layers, white/grey only. [share, radius, alpha, px/s]
+const DESKTOP_LAYERS = [
+  [0.46, [0.3, 0.6], [0.28, 0.6], [14, 22]],
+  [0.31, [0.55, 0.95], [0.4, 0.75], [30, 46]],
+  [0.18, [0.9, 1.4], [0.55, 0.9], [55, 80]],
+  [0.05, [1.4, 2.1], [0.75, 1], [90, 125]],
+];
+
+function desktopCount(w, h) {
+  return Math.max(650, Math.min(1500, Math.round((w * h) / 1400)));
+}
+
+function makeDesktopStar(nx, ny) {
+  let r = Math.random();
+  const layer = DESKTOP_LAYERS.findIndex(([share]) => (r -= share) < 0);
+  const [, radius, alpha, speed] = DESKTOP_LAYERS[layer < 0 ? 0 : layer];
+  const rad = lerp(radius[0], radius[1], Math.random() ** 1.6);
+  const grey = Math.round(lerp(200, 255, Math.random()));
+  const twinkles = Math.random() < 0.4;
+  return {
+    nx,
+    ny,
+    radius: rad,
+    baseAlpha: lerp(alpha[0], alpha[1], Math.random()),
+    colour: `rgb(${grey},${grey},${grey})`,
+    halo: layer === 3 && rad > 1.6,
+    speed: lerp(speed[0], speed[1], Math.random()),
+    twinkles,
+    period: lerp(1.8, 6, Math.random()),
+    period2: lerp(7, 19, Math.random()),
+    phase: Math.random() * TWO_PI,
+    phase2: Math.random() * TWO_PI,
+    depth: twinkles ? lerp(0.3, 0.65, Math.random()) : 0,
+  };
+}
+
+function generateStars(count, make) {
   const stars = [];
   for (let i = 0; i < count; i += 1) {
     let best = null;
@@ -91,7 +128,7 @@ function generateStars(count) {
         best = [cx, cy];
       }
     }
-    stars.push(makeStar(best[0], best[1]));
+    stars.push(make(best[0], best[1]));
   }
   return stars;
 }
@@ -111,6 +148,7 @@ export default function Starfield({ zIndex = 2 }) {
     let width = 0;
     let height = 0;
     let stars = [];
+    let desktop = null;
     let rafId = 0;
     let lastFrame = 0;
     let startTime = 0;
@@ -129,12 +167,15 @@ export default function Starfield({ zIndex = 2 }) {
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const target = targetCount(w, h);
+      const isDesktop = w >= 768;
+      const modeChanged = isDesktop !== desktop;
+      desktop = isDesktop;
+      const target = isDesktop ? desktopCount(w, h) : targetCount(w, h);
       // Stars are stored normalised, so a resize just rescales them. Only
       // rebuild when the width (orientation / window) really changed the
       // appropriate density — not on mobile URL-bar height jitter.
-      if (!stars.length || (widthChanged && Math.abs(target - stars.length) / stars.length > 0.25)) {
-        stars = generateStars(target);
+      if (!stars.length || modeChanged || (widthChanged && Math.abs(target - stars.length) / stars.length > 0.25)) {
+        stars = generateStars(target, isDesktop ? makeDesktopStar : makeStar);
       }
       if (reduced) draw(0);
     };
