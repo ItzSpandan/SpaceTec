@@ -74,26 +74,34 @@ export const DESKTOP_HOME_CSS = `
     .st-motion-nav button { width: 42px; height: 42px; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; background: rgba(14,14,14,0.55); color: #fff; font: inherit; font-size: 0.85rem; cursor: pointer; }
     .st-motion-nav button:hover { border-color: #fff; }
     .st-motion-nav button:focus-visible, .st-motion-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-    .st-motion-stage { position: relative; height: 580px; overflow: hidden; }
+    /* Layout and easing follow the Agencies carousel. Every card keeps one width in
+       every position, so nothing inside ever reflows; only position, height,
+       layering and dimming change. */
+    .st-motion-stage { position: relative; height: 600px; overflow: hidden; overflow: clip; isolation: isolate; }
     .st-motion-card {
-      --w: clamp(260px, 26vw, 330px); --main: clamp(440px, 44vw, 560px);
-      position: absolute; top: 0; left: 50%; width: var(--w); height: 100%; box-sizing: border-box;
-      display: flex; flex-direction: column; overflow: hidden; cursor: pointer;
-      background: rgba(14,14,14,0.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
-      /* neighbours sit one gap outside the centred card */
-      transform: translateX(calc(-50% + var(--side) * (var(--main) / 2 + var(--w) / 2 + 1rem)));
-      transition: transform 0.7s cubic-bezier(0.22,0.61,0.36,1), opacity 0.7s ease, width 0.7s ease, visibility 0.7s;
+      --w: clamp(440px, 44vw, 560px);
+      position: absolute; top: 50%; left: 50%; width: var(--w); height: 520px; box-sizing: border-box; overflow: hidden; cursor: pointer;
+      transform: translate(-50%, -50%); z-index: 2;
+      background: #0b0b0c; border: 1px solid rgba(255,255,255,0.14); border-radius: 22px;
+      transition: left 0.95s cubic-bezier(0.16, 1, 0.3, 1), height 0.85s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.7s ease, border-color 0.5s ease, box-shadow 0.6s ease, visibility 0.95s;
     }
-    .st-motion-card.is-centre { width: var(--main); z-index: 1; border-color: rgba(255,255,255,0.22); cursor: default; }
-    .st-motion-card.is-centre[role="button"] { cursor: pointer; }
-    .st-motion-card.is-next { border-color: rgba(255,255,255,0.4); }
-    .st-motion-media { position: relative; flex: 0 0 180px; min-height: 0; overflow: hidden; background: #0a0a0a; }
-    .st-motion-card.is-next .st-motion-media { flex-basis: 150px; }
+    .st-motion-card[data-pos="c"] { height: 580px; z-index: 3; border-color: rgba(255,255,255,0.4); box-shadow: 0 0 60px rgba(0,0,0,0.85); cursor: default; }
+    .st-motion-card[data-pos="c"][role="button"] { cursor: pointer; }
+    /* side cards hug the stage edges and run underneath the centre card */
+    .st-motion-card[data-pos="l"] { left: calc(var(--w) / 2); }
+    .st-motion-card[data-pos="r"] { left: calc(100% - var(--w) / 2); }
+    .st-motion-card[data-pos="fl"] { left: calc(var(--w) / -2); }
+    .st-motion-card[data-pos="fr"] { left: calc(100% + var(--w) / 2); }
+    .st-motion-card[data-pos="fl"], .st-motion-card[data-pos="fr"] { opacity: 0; visibility: hidden; pointer-events: none; z-index: 1; }
+    /* dim the contents, not the card, so nothing shows through the overlap */
+    .st-motion-card > * { transition: opacity 0.7s ease; }
+    .st-motion-card:not([data-pos="c"]) > * { opacity: 0.6; }
+    .st-motion-media { position: absolute; top: 0; left: 0; right: 0; height: calc(50% - 80px); overflow: hidden; background: #0a0a0a; }
     .st-motion-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(1) contrast(1.05); }
     .st-motion-credit { position: absolute; right: 8px; bottom: 6px; font-size: 0.55rem; color: #d4d4d8; text-shadow: 0 0 4px #000; }
-    .st-motion-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.7rem; padding: 1.25rem 1.4rem; overflow: hidden; }
+    .st-motion-body { position: absolute; left: 0; right: 0; top: calc(50% - 80px); height: 340px; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.7rem; padding: 1.25rem 1.4rem; overflow: hidden; }
     .st-motion-card.is-next .st-motion-body { align-items: center; justify-content: safe center; text-align: center; }
+    .st-motion-card.no-image.is-next .st-motion-body { top: calc(50% - 170px); }
     .st-motion-body p, .st-motion-body h3 { margin: 0; }
     .st-motion-kicker { font-size: 1.7rem; font-weight: 900; letter-spacing: 4px; color: #fff; }
     .st-motion-meta { font-size: 0.62rem; font-weight: 700; letter-spacing: 2px; color: #a1a1aa; }
@@ -105,7 +113,9 @@ export const DESKTOP_HOME_CSS = `
     .st-motion-link { margin-top: auto; align-self: flex-start; font-size: 0.65rem; letter-spacing: 2px; color: #fff; }
     .st-motion-count { margin: 1rem 0 0; text-align: center; font-size: 0.6rem; letter-spacing: 3px; color: #71717a; }
     /* the launch view's countdown, scaled to the card */
-    .st-motion .st-lm-cd-units { zoom: 1; width: 100%; flex-wrap: nowrap !important; flex-shrink: 0; }
+    .st-motion .st-lm-cd-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* fixed width: exactly what the centred card gave it, in every position */
+    .st-motion .st-lm-cd-units { zoom: 1; width: calc(clamp(440px, 44vw, 560px) - 2px - 2.8rem); flex-wrap: nowrap !important; flex-shrink: 0; }
     .st-motion .st-lm-cd-val { font-size: clamp(2.2rem, 4vw, 3.25rem) !important; }
     .st-motion .st-lm-cd-unit { flex: 1 1 0 !important; min-width: 0; padding: 0 0.4rem !important; }
   }
