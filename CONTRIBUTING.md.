@@ -1,0 +1,57 @@
+Contributing to SpaceTec
+Thank you for your interest in contributing to SpaceTec.
+SpaceTec is an interactive space exploration platform designed to make space-related information, orbital activity, satellite tracking, launch information, and astronomical resources more accessible through a unified digital experience.
+We welcome contributions that improve the platform's functionality, reliability, accessibility, performance, and overall user experience.
+Ways to Contribute
+You can contribute by:
+
+Reporting bugs and technical issues.
+Proposing new features and improvements.
+Improving existing functionality and user interfaces.
+Optimizing performance and application reliability.
+Improving documentation.
+Fixing issues and submitting code improvements.
+
+Getting Started
+
+Fork the SpaceTec repository.
+Clone your fork to your local machine.
+Review the existing project structure and documentation.
+Create a separate branch for your changes.
+Make and test your changes before submitting them.
+
+Development Guidelines
+Contributors should:
+
+Follow the existing project architecture and coding conventions.
+Keep changes focused and maintainable.
+Avoid unnecessary modifications to unrelated components.
+Preserve existing functionality unless a change is intentional.
+Consider desktop and mobile compatibility where applicable.
+Test changes before submitting a pull request.
+Avoid committing API keys, credentials, or other sensitive information.
+
+Submitting Pull Requests
+Before submitting a pull request:
+
+Ensure your changes are relevant to the proposed improvement.
+Test the affected functionality.
+Provide a clear description of the changes.
+Reference any related issues where applicable.
+Explain any important implementation decisions.
+
+Pull requests may be reviewed before being merged into the project.
+Reporting Issues
+When reporting an issue, include:
+
+A clear description of the problem.
+Steps to reproduce it.
+Expected and actual behaviour.
+Relevant screenshots or error messages, when applicable.
+Browser, device, or environment information when relevant.
+
+Feature Requests
+Feature suggestions are welcome. Please explain the problem the proposed feature addresses, its intended functionality, and how it could improve SpaceTec.
+Questions
+For questions or clarification, use the repository's GitHub Discussions or issue-tracking facilities where available.
+Thank you for helping improve SpaceTec.
