@@ -1778,14 +1778,18 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
               </div>
             ))}
           </motion.div>
-          {!isMobile && (
+        </section>
+
+        {/* NEXT LAUNCH: its own desktop-only section */}
+        {!isMobile && (
+          <section className="content-container st-next-section" aria-label="Next launch">
             <NextLaunchHighlight
               launches={upcomingLaunches}
               isLaunchPast={isLaunchPast}
               onSelect={() => scrollToSection('launches')}
             />
-          )}
-        </section>
+          </section>
+        )}
 
         {/* FEATURED OBSERVATION */}
         {apodData?.apod && !isMobile && (
@@ -3416,4 +3420,4 @@ function LaunchCountdownModal({ launch, weather, onClose, spaceBackgrounds }) {
       </motion.div>
     </motion.div>
   );
-        }
+    }
