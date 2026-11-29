@@ -36,44 +36,50 @@ export const DESKTOP_HOME_CSS = `
 
     /* ---------- Featured observation ---------- */
     .st-hub .st-obs {
-      border-radius: 22px !important;
+      border-radius: 12px !important;
       background: rgba(14,14,14,0.58);
       -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     }
 
     /* ---------- Live Space Intelligence ---------- */
-    .st-hub .st-li-heading { color: #ffffff !important; display: flex !important; align-items: center; justify-content: space-between; }
-    .st-li-live { display: inline-flex; align-items: center; gap: 0.5rem; letter-spacing: 3px; font-size: 0.62rem; color: #d4d4d8; }
-    .st-li-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #e4e4e7; animation: st-li-pulse 2.4s ease-in-out infinite; }
+    /* editorial layout: type and straight hairlines directly on the page */
+    .st-hub .st-li-heading {
+      color: #ffffff !important; display: flex !important; align-items: center; justify-content: space-between;
+      padding-bottom: 1.1rem; margin-bottom: 0 !important; border-bottom: 1px solid rgba(255,255,255,0.16);
+    }
+    .st-li-live { display: inline-flex; align-items: center; gap: 0.5rem; letter-spacing: 3px; font-size: 0.62rem; color: #a1a1aa; }
+    .st-li-live::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #e4e4e7; animation: st-li-pulse 2.4s ease-in-out infinite; }
     @keyframes st-li-pulse { 50% { opacity: 0.3; } }
     .st-hub .st-li-panel {
-      border-radius: 20px !important;
-      padding: 2.4rem 2.25rem !important;
-      gap: 2rem 1.25rem !important;
-      background: rgba(26,26,28,0.58);
-      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+      grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 0 !important;
+      padding: 2.5rem 0 !important; border-radius: 0 !important; border: 0 !important;
+      border-bottom: 1px solid rgba(255,255,255,0.16) !important;
+      background: transparent !important; box-shadow: none !important;
+      -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     }
-    .st-hub .st-li-label { white-space: normal !important; font-size: 0.6rem !important; color: #a1a1aa !important; margin-bottom: 0.75rem !important; }
-    .st-hub .st-li-value { white-space: normal !important; font-size: 0.72rem !important; color: #a1a1aa !important; font-variant-numeric: tabular-nums; }
-    .st-li-num { display: block; font-size: clamp(1.1rem, 1.7vw, 1.5rem); line-height: 1.3; color: #ffffff; overflow-wrap: break-word; }
-
-    @media (max-width: 1180px) { .st-hub .st-li-label { min-height: 2.6em; } }
+    .st-hub .st-li-panel > div { text-align: center; padding: 0 0.5rem !important; }
+    .st-hub .st-li-label { font-size: 0.6rem !important; color: #8f8f98 !important; margin-bottom: 0.9rem !important; }
+    .st-hub .st-li-value { white-space: normal !important; font-size: 0.6rem !important; letter-spacing: 2px !important; color: #8f8f98 !important; font-variant-numeric: tabular-nums; }
+    .st-li-num { display: block; font-size: clamp(0.95rem, 1.7vw, 1.75rem); line-height: 2.25rem; letter-spacing: 0.5px; color: #ffffff; overflow-wrap: break-word; }
+    .st-li-unit { display: block; margin-top: 0.35rem; }
+    @media (max-width: 1023px) { .st-hub .st-li-label { letter-spacing: 0.5px !important; font-size: 0.55rem !important; } }
 
     /* ---------- Next launch ---------- */
     .st-next {
-      display: flex; flex-direction: column; align-items: center; gap: 0.9rem; text-align: center;
-      box-sizing: border-box; max-width: 680px; margin: 0 auto 1.25rem; padding: 1.75rem 2rem;
-      border-radius: 20px; border: 1px solid rgba(255,255,255,0.3);
-      background: rgba(30,30,32,0.66);
-      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
-      cursor: pointer; transition: border-color 0.25s ease, background 0.25s ease;
+      display: flex; flex-direction: column; align-items: center; gap: 0.7rem; text-align: center;
+      width: fit-content; min-width: 360px; max-width: 100%; margin: 0 auto; padding: 1.75rem 1rem 0;
+      cursor: pointer;
     }
-    .st-next:hover { border-color: rgba(255,255,255,0.65); background: rgba(42,42,44,0.72); }
-    .st-next:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-    .st-next-label { font-size: 0.68rem; letter-spacing: 5px; color: #a1a1aa; font-weight: 700; }
-    .st-next-name { font-size: 1.1rem; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; line-height: 1.35; }
-    .st-next-empty { font-size: 0.8rem; font-weight: 700; color: #a1a1aa; }
-    .st-next .st-lm-cd-units { width: 100%; flex-wrap: nowrap !important; }
+    .st-next:focus-visible { outline: 1px solid #fff; outline-offset: 6px; }
+    .st-next-label { font-size: 0.6rem; letter-spacing: 5px; color: #8f8f98; font-weight: 700; transition: color 0.2s ease; }
+    .st-next:hover .st-next-label { color: #ffffff; }
+    .st-next-name { max-width: 640px; font-size: 0.9rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #fff; line-height: 1.5; border-bottom: 1px solid transparent; transition: border-color 0.2s ease; }
+    .st-next:hover .st-next-name { border-bottom-color: rgba(255,255,255,0.6); }
+    .st-next-empty { font-size: 0.7rem; color: #a1a1aa; }
+    /* same countdown as the launch view, scaled down as one piece so its proportions hold */
+    .st-next .st-lm-cd-units { zoom: 0.75; flex-wrap: nowrap !important; }
+    .st-next .st-lm-cd-unit { flex: 0 0 96px !important; }
+    .st-next .st-lm-cd-lbl { font-size: 0.75rem !important; }
   }
 
   @media (prefers-reduced-motion: reduce) {
