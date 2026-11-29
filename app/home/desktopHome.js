@@ -58,28 +58,28 @@ export const DESKTOP_HOME_CSS = `
       -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     }
     .st-hub .st-li-panel > div { text-align: center; padding: 0 0.5rem !important; }
-    .st-hub .st-li-label { font-size: 0.6rem !important; color: #8f8f98 !important; margin-bottom: 0.9rem !important; }
-    .st-hub .st-li-value { white-space: normal !important; font-size: 0.6rem !important; letter-spacing: 2px !important; color: #8f8f98 !important; font-variant-numeric: tabular-nums; }
-    .st-li-num { display: block; font-size: clamp(0.95rem, 1.7vw, 1.75rem); line-height: 2.25rem; letter-spacing: 0.5px; color: #ffffff; overflow-wrap: break-word; }
+    .st-hub .st-li-label { font-size: 0.57rem !important; color: #8f8f98 !important; margin-bottom: 0.9rem !important; }
+    .st-hub .st-li-value { white-space: normal !important; font-size: 0.56rem !important; letter-spacing: 2px !important; color: #8f8f98 !important; font-variant-numeric: tabular-nums; }
+    .st-li-num { display: block; font-size: clamp(0.9rem, 1.48vw, 1.5rem); line-height: 2.25rem; letter-spacing: 0.5px; color: #ffffff; overflow-wrap: break-word; }
     .st-li-unit { display: block; margin-top: 0.35rem; }
-    @media (max-width: 1023px) { .st-hub .st-li-label { letter-spacing: 0.5px !important; font-size: 0.55rem !important; } }
+    @media (max-width: 1023px) { .st-hub .st-li-label { letter-spacing: 0.5px !important; font-size: 0.53rem !important; } }
 
     /* ---------- Next launch ---------- */
     .st-next {
-      display: flex; flex-direction: column; align-items: center; gap: 0.7rem; text-align: center;
-      width: fit-content; min-width: 360px; max-width: 100%; margin: 0 auto; padding: 1.75rem 1rem 0;
+      display: flex; flex-direction: column; align-items: center; gap: 0.9rem; text-align: center;
+      width: fit-content; min-width: 360px; max-width: 100%; margin: 3.75rem auto 0; padding: 0 1rem;
       cursor: pointer;
     }
     .st-next:focus-visible { outline: 1px solid #fff; outline-offset: 6px; }
-    .st-next-label { font-size: 0.6rem; letter-spacing: 5px; color: #8f8f98; font-weight: 700; transition: color 0.2s ease; }
+    .st-next-label { font-size: 0.7rem; letter-spacing: 5px; color: #b4b4bc; font-weight: 700; transition: color 0.2s ease; }
     .st-next:hover .st-next-label { color: #ffffff; }
-    .st-next-name { max-width: 640px; font-size: 0.9rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #fff; line-height: 1.5; border-bottom: 1px solid transparent; transition: border-color 0.2s ease; }
+    .st-next-name { max-width: 720px; font-size: 1.08rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #fff; line-height: 1.5; border-bottom: 1px solid transparent; transition: border-color 0.2s ease; }
     .st-next:hover .st-next-name { border-bottom-color: rgba(255,255,255,0.6); }
     .st-next-empty { font-size: 0.7rem; color: #a1a1aa; }
     /* same countdown as the launch view, scaled down as one piece so its proportions hold */
-    .st-next .st-lm-cd-units { zoom: 0.75; flex-wrap: nowrap !important; }
+    .st-next .st-lm-cd-units { zoom: 0.94; flex-wrap: nowrap !important; }
     .st-next .st-lm-cd-unit { flex: 0 0 96px !important; }
-    .st-next .st-lm-cd-lbl { font-size: 0.75rem !important; }
+    .st-next .st-lm-cd-lbl { font-size: 0.68rem !important; }
   }
 
   @media (prefers-reduced-motion: reduce) {
