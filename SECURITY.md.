@@ -1,0 +1,39 @@
+Security Policy
+Security at SpaceTec
+SpaceTec takes the security and reliability of its platform seriously. We appreciate responsible security research and encourage users and researchers to report potential vulnerabilities.
+Reporting a Vulnerability
+If you discover a potential security vulnerability in SpaceTec, please report it privately to the project maintainers.
+Please avoid publicly disclosing vulnerabilities before they have been reviewed and addressed.
+Include the following information where possible:
+
+A clear description of the potential vulnerability.
+The affected component or functionality.
+Steps to reproduce the issue.
+Potential security impact.
+Supporting evidence or relevant technical details.
+
+Responsible Disclosure
+We ask security researchers to:
+
+Avoid accessing or modifying data that does not belong to them.
+Avoid disrupting platform availability or functionality.
+Avoid exposing sensitive information.
+Allow maintainers reasonable time to investigate and address reported issues.
+Keep vulnerability details confidential until coordinated disclosure is appropriate.
+
+Scope
+Security reports may concern:
+
+Authentication and authorization weaknesses.
+Exposure of sensitive information or credentials.
+API and integration security.
+Server-side and client-side vulnerabilities.
+Dependency-related security issues.
+Other vulnerabilities affecting SpaceTec.
+
+Response and Resolution
+Maintainers will review submitted reports, assess their potential impact, and determine appropriate remediation steps.
+Response and resolution timelines may vary depending on the severity and complexity of the issue.
+Supported Versions
+Security updates and fixes will be prioritized for actively maintained versions of SpaceTec.
+Thank you for helping keep SpaceTec secure.
