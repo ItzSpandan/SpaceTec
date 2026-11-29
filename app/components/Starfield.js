@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 
 // Single shared starfield for the homepage (desktop + mobile use the very same
 // canvas). Phones keep their original field; desktop (>= 768px) has a denser,
-// faster, four-layer monochrome one (see makeDesktopStar).
+// moderately paced, four-layer monochrome one (see makeDesktopStar).
 //
 // Design notes
 // - Most stars are tiny and dim; brightness/size follow a steep power-law so
@@ -74,10 +74,10 @@ function makeStar(nx, ny) {
 
 // Desktop: four depth layers, white/grey only. [share, radius, alpha, px/s]
 const DESKTOP_LAYERS = [
-  [0.46, [0.3, 0.6], [0.28, 0.6], [14, 22]],
-  [0.31, [0.55, 0.95], [0.4, 0.75], [30, 46]],
-  [0.18, [0.9, 1.4], [0.55, 0.9], [55, 80]],
-  [0.05, [1.4, 2.1], [0.75, 1], [90, 125]],
+  [0.46, [0.3, 0.6], [0.28, 0.6], [12, 18]],
+  [0.31, [0.55, 0.95], [0.4, 0.75], [22, 32]],
+  [0.18, [0.9, 1.4], [0.55, 0.9], [38, 52]],
+  [0.05, [1.4, 2.1], [0.75, 1], [58, 74]],
 ];
 
 function desktopCount(w, h) {
