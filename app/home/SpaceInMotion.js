@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import CountdownUnits from './CountdownUnits';
+import { usePageVisible } from '../mobile/hooks';
 import { buildEventCards, describeDate, pickNextLaunch } from './motionCards';
 
 // Desktop-only SPACE IN MOTION carousel. NEXT LAUNCH is always card one.
 const SLIDE_MS = 7000;
 const REFRESH_MS = 15 * 60 * 1000;
+const VISIBLE_RATIO = 0.35; // share of the section on screen before it starts sliding
 
 function Picture({ src, credit }) {
   const [failed, setFailed] = useState(false);
@@ -30,6 +32,7 @@ export default function SpaceInMotion({ launches, isLaunchPast, onSelectLaunches
   const [stopped, setStopped] = useState(false);
   const [visible, setVisible] = useState(false);
   const [root, setRoot] = useState(null);
+  const pageVisible = usePageVisible();
 
   useEffect(() => {
     setNow(Date.now());
@@ -58,7 +61,10 @@ export default function SpaceInMotion({ launches, isLaunchPast, onSelectLaunches
   // auto-slide only once on screen, so visitors arrive on NEXT LAUNCH
   useEffect(() => {
     if (!root) return undefined;
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { threshold: 0.6 });
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.intersectionRatio >= VISIBLE_RATIO),
+      { threshold: [0, VISIBLE_RATIO] }
+    );
     observer.observe(root);
     return () => observer.disconnect();
   }, [root]);
@@ -72,13 +78,11 @@ export default function SpaceInMotion({ launches, isLaunchPast, onSelectLaunches
   const current = active < count ? active : 0;
   const go = (step) => setActive((current + step + count) % count);
 
-  const playing = visible && !hovered && !focused && !stopped && count > 1;
+  const playing = visible && pageVisible && !hovered && !focused && !stopped && count > 1;
   useEffect(() => {
     if (!playing) return undefined;
-    const timer = setInterval(() => {
-      if (!document.hidden) setActive((current + 1) % count);
-    }, SLIDE_MS);
-    return () => clearInterval(timer);
+    const timer = setTimeout(() => setActive((current + 1) % count), SLIDE_MS);
+    return () => clearTimeout(timer);
   }, [playing, current, count]);
 
   // signed distance from the centred card, wrapping around
@@ -129,6 +133,8 @@ export default function SpaceInMotion({ launches, isLaunchPast, onSelectLaunches
           const offset = offsetOf(i);
           const centred = offset === 0;
           const shown = Math.abs(offset) <= 1;
+          // same position names as the Agencies carousel
+          const pos = centred ? 'c' : shown ? (offset < 0 ? 'l' : 'r') : offset < 0 ? 'fl' : 'fr';
           const launch = card.isNext ? next?.launch : null;
           const image = card.isNext ? launch?.image_url : card.image;
           const toLaunches = card.isNext || card.isLaunch;
@@ -139,13 +145,8 @@ export default function SpaceInMotion({ launches, isLaunchPast, onSelectLaunches
           return (
             <article
               key={card.id}
-              className={`st-motion-card${card.isNext ? ' is-next' : ''}${centred ? ' is-centre' : ''}`}
-              style={{
-                '--offset': offset,
-                '--side': Math.sign(offset),
-                visibility: shown ? 'visible' : 'hidden',
-                opacity: shown ? (centred ? 1 : 0.5) : 0,
-              }}
+              className={`st-motion-card${card.isNext ? ' is-next' : ''}${centred ? ' is-centre' : ''}${image ? '' : ' no-image'}`}
+              data-pos={pos}
               aria-hidden={!shown}
               tabIndex={shown ? 0 : -1}
               role={!centred || toLaunches ? 'button' : undefined}
@@ -194,4 +195,4 @@ export default function SpaceInMotion({ launches, isLaunchPast, onSelectLaunches
       <p className="st-motion-count">{current + 1} / {count} · EVENT DATA: THE SPACE DEVS</p>
     </div>
   );
-}
+                  }
