@@ -19,6 +19,10 @@ import useIsMobile from './lib/useIsMobile';
 import MobileSearchScreen from './mobile/MobileSearchScreen';
 import { MobileAgenciesSection, MobileLaunchpadsSection } from './mobile/MobileExploreSections';
 import { HomeAgencyCarousel, HomeLaunchpadCarousel, HomeLaunchCarousel, HOME_CARDS_CSS } from './home/HomeCards';
+import CountdownUnits from './home/CountdownUnits';
+import NextLaunchHighlight from './home/NextLaunchHighlight';
+import HeroApod from './home/HeroApod';
+import { DESKTOP_HOME_CSS } from './home/desktopHome';
 
 // --- LAUNCH STATUS HELPERS (shared by the homepage, the explore pages, and the launch modal) ---
 
@@ -953,6 +957,8 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
 
         ${HOME_CARDS_CSS}
 
+        ${DESKTOP_HOME_CSS}
+
         .explore-btn:hover {
           background: rgba(255, 255, 255, 0.15);
           border-color: #ffffff;
@@ -972,6 +978,9 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
         />
       ))}
       <div className="dark-overlay" />
+
+      {/* DESKTOP HERO APOD (same image as slideshow slot 0, incl. its fallback) */}
+      {!isMobile && <HeroApod imageUrl={spaceBackgrounds[0]} />}
 
       {/* STARFIELD CANVAS */}
       <Starfield zIndex={2} />
@@ -1728,15 +1737,23 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
 
         {/* LIVE SPACE INTELLIGENCE */}
         <section id="telemetry" className="content-container" style={{ paddingBottom: '5rem', scrollMarginTop: '8rem' }}>
-          <span style={{ fontSize: '0.7rem', color: '#38bdf8', letterSpacing: '4px', textTransform: 'uppercase', fontWeight: '700', display: 'block', marginBottom: '1rem' }}>
+          <span className="st-li-heading" style={{ fontSize: '0.7rem', color: '#38bdf8', letterSpacing: '4px', textTransform: 'uppercase', fontWeight: '700', display: 'block', marginBottom: '1rem' }}>
             // LIVE SPACE INTELLIGENCE
+            {!isMobile && <span className="st-li-live">LIVE</span>}
           </span>
+          {!isMobile && (
+            <NextLaunchHighlight
+              launches={upcomingLaunches}
+              isLaunchPast={isLaunchPast}
+              onSelect={() => scrollToSection('launches')}
+            />
+          )}
           <motion.div 
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="glass-card" 
+            className="glass-card st-li-panel" 
             style={{ padding: '2rem 2.5rem', borderRadius: '2px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '2rem' }}
           >
             {(() => {
@@ -1752,11 +1769,18 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
               ];
             })().map((stat, idx) => (
               <div key={idx} style={{ overflow: 'hidden', borderLeft: idx === 0 ? 'none' : '1px solid rgba(255, 255, 255, 0.12)', paddingLeft: idx === 0 ? 0 : '1.5rem' }}>
-                <span style={{ fontSize: '0.65rem', color: '#71717a', letterSpacing: '2px', display: 'block', marginBottom: '0.5rem', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span className="st-li-label" style={{ fontSize: '0.65rem', color: '#71717a', letterSpacing: '2px', display: 'block', marginBottom: '0.5rem', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {stat.label}
                 </span>
-                <span style={{ fontSize: '0.95rem', fontWeight: '700', letterSpacing: '1px', color: '#ffffff', textTransform: 'uppercase', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {stat.val}
+                <span className="st-li-value" style={{ fontSize: '0.95rem', fontWeight: '700', letterSpacing: '1px', color: '#ffffff', textTransform: 'uppercase', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {/* desktop enlarges the leading figure and keeps its unit small */}
+                  {(() => {
+                    const unit = !isMobile && /^([\d,]+) (TRACKED|WORLDWIDE|SCHEDULED)$/.exec(stat.val);
+                    if (isMobile) return stat.val;
+                    return unit
+                      ? <><span className="st-li-num">{unit[1]}</span> {unit[2]}</>
+                      : <span className="st-li-num">{stat.val}</span>;
+                  })()}
                 </span>
               </div>
             ))}
@@ -1771,7 +1795,7 @@ export default function SpaceTecHub({ apodData, upcomingLaunches, padWeather }) 
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.8 }}
-              className="glass-card" 
+              className="glass-card st-obs" 
               style={{ padding: '3rem', borderRadius: '2px' }}
             >
               <span style={{ fontSize: '0.7rem', color: '#a1a1aa', letterSpacing: '4px', textTransform: 'uppercase', fontWeight: '700' }}>
@@ -3263,33 +3287,7 @@ function LaunchCountdownModal({ launch, weather, onClose, spaceBackgrounds }) {
             {!launchHasFlown && !timeLeft ? '—' : (launchHasFlown || timeLeft.isPast ? 'T+' : 'T\u2212')}
           </div>
 
-          {timeLeft && (
-  <div className="st-lm-cd-units" style={{ display: 'flex', justifyContent: 'center', alignItems: 'stretch', flexWrap: 'wrap', maxWidth: '640px', margin: '0 auto' }}>
-            {[
-              { label: 'DAYS', val: timeLeft.days },
-              { label: 'HOURS', val: timeLeft.hours },
-              { label: 'MIN', val: timeLeft.minutes },
-              { label: 'SEC', val: timeLeft.seconds }
-            ].map((t, idx, arr) => (
-                <div
-                key={idx}
-                className="st-lm-cd-unit"
-                style={{
-                  flex: '1 1 90px',
-                  padding: '0 1rem',
-                  borderRight: idx < arr.length - 1 ? '1px solid rgba(255,255,255,0.12)' : 'none'
-                }}
-              >
-                <div className="st-lm-cd-val" style={{ fontSize: 'clamp(2rem, 6vw, 3.25rem)', fontWeight: '700', color: '#ffffff', fontFamily: 'var(--font-orbitron), monospace', lineHeight: 1, letterSpacing: '1px' }}>
-                  {String(t.val).padStart(2, '0')}
-                </div>
-                <div className="st-lm-cd-lbl" style={{ fontSize: '0.62rem', color: '#71717a', marginTop: '0.7rem', letterSpacing: '3px', fontWeight: '700' }}>
-                  {t.label}
-                </div>
-              </div>
-            ))}
-                    </div>
-)}
+          {timeLeft && <CountdownUnits timeLeft={timeLeft} />}
 
           <div className="st-lm-cd-foot" style={{ borderTop: '1px solid rgba(255,255,255,0.12)', margin: '2rem auto 0', paddingTop: '1.2rem', maxWidth: '440px' }}>
             <span style={{ fontSize: '0.78rem', color: '#a1a1aa', letterSpacing: '1px' }}>
@@ -3418,4 +3416,4 @@ function LaunchCountdownModal({ launch, weather, onClose, spaceBackgrounds }) {
       </motion.div>
     </motion.div>
   );
-        }
+    }
